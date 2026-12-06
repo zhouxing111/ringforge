@@ -121,7 +121,7 @@ def test_snapshot_and_native_session_exports(native_window, qt_app, tmp_path):
         path = tmp_path / ("geometry." + fmt)
         window.session.export_geometry(path)
         assert path.read_bytes().startswith(prefix)
-    bundle = json.loads((tmp_path / "geometry.json").read_text())
+    bundle = json.loads((tmp_path / "geometry.json").read_text(encoding="utf-8"))
     assert bundle["effective_config"]["geometry"]["gap_nm"] == 170
     assert bundle["geometry"]["coordinate_unit"] == "m"
     window.session.export_config(tmp_path / "project.yaml")

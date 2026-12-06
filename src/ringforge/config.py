@@ -16,7 +16,7 @@ def default_config() -> ProjectConfig:
     data = {}
     for name in ("process", "geometry", "simulation", "variation"):
         data.update(
-            yaml.safe_load(files("ringforge").joinpath(f"defaults/{name}.yaml").read_text())
+            yaml.safe_load(files("ringforge").joinpath(f"defaults/{name}.yaml").read_text("utf-8"))
         )
     return ProjectConfig.model_validate(data)
 

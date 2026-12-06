@@ -118,7 +118,10 @@ def test_pilot_export_has_42_geometry_cases_and_no_simulated_results(tmp_path):
     assert len(list(target.glob("D*/P00*/geometry.svg"))) == 6
     assert len(list(target.glob("D*/P00*/width.svg"))) == 6
     assert not list(target.rglob("spectrum.csv"))
-    assert json.loads((target / "manifest.json").read_text())["geometry_case_count"] == 42
+    assert (
+        json.loads((target / "manifest.json").read_text(encoding="utf-8"))["geometry_case_count"]
+        == 42
+    )
     before = (target / "manifest.json").read_bytes()
     with pytest.raises(ValueError, match="避免覆盖"):
         export_pilot(target)
