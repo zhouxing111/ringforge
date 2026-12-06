@@ -1,0 +1,936 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ringforge:geometry-import:2.0-draft.1",
+  "title": "RingForge geometry and batch protocol (design draft; not the current runtime model)",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/manifest"
+    },
+    {
+      "$ref": "#/$defs/design"
+    },
+    {
+      "$ref": "#/$defs/width_file"
+    },
+    {
+      "$ref": "#/$defs/process_file"
+    },
+    {
+      "$ref": "#/$defs/simulation_file"
+    }
+  ],
+  "$defs": {
+    "circle": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "circle"
+        },
+        "radius_um": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "radius_um"
+      ],
+      "additionalProperties": false
+    },
+    "ellipse": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ellipse"
+        },
+        "a_um": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "b_um": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "a_um",
+        "b_um"
+      ],
+      "additionalProperties": false
+    },
+    "racetrack": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "racetrack"
+        },
+        "bend_type": {
+          "const": "circular"
+        },
+        "bend_radius_um": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "straight_length_um": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "type",
+        "bend_type",
+        "bend_radius_um",
+        "straight_length_um"
+      ],
+      "additionalProperties": false
+    },
+    "uniform": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "uniform"
+        },
+        "width_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "mode",
+        "width_nm"
+      ],
+      "additionalProperties": false
+    },
+    "control_points": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "control_points"
+        },
+        "coordinate": {
+          "const": "normalized_arclength"
+        },
+        "interpolation": {
+          "const": "periodic_smoothstep"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 10000,
+          "items": {
+            "type": "object",
+            "properties": {
+              "u": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 1
+              },
+              "width_nm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "u",
+              "width_nm"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "coordinate",
+        "interpolation",
+        "points"
+      ],
+      "additionalProperties": false
+    },
+    "u_span": {
+      "type": "object",
+      "properties": {
+        "coordinate": {
+          "const": "normalized_arclength"
+        },
+        "start_u": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "stop_u": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "wrap": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "coordinate",
+        "start_u",
+        "stop_u",
+        "wrap"
+      ],
+      "additionalProperties": false
+    },
+    "segment_span": {
+      "type": "object",
+      "properties": {
+        "coordinate": {
+          "const": "segment"
+        },
+        "segment": {
+          "enum": [
+            "top_straight",
+            "left_bend",
+            "bottom_straight",
+            "right_bend"
+          ]
+        },
+        "start_t": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "stop_t": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "coordinate",
+        "segment",
+        "start_t",
+        "stop_t"
+      ],
+      "additionalProperties": false
+    },
+    "segments": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "segments"
+        },
+        "base_width_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+              },
+              "span": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/u_span"
+                  },
+                  {
+                    "$ref": "#/$defs/segment_span"
+                  }
+                ]
+              },
+              "width_nm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "transition_in_um": {
+                "type": "number",
+                "minimum": 0
+              },
+              "transition_out_um": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "name",
+              "span",
+              "width_nm",
+              "transition_in_um",
+              "transition_out_um"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "base_width_nm",
+        "segments"
+      ],
+      "additionalProperties": false
+    },
+    "width_profile": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/uniform"
+        },
+        {
+          "$ref": "#/$defs/control_points"
+        },
+        {
+          "$ref": "#/$defs/segments"
+        }
+      ]
+    },
+    "bus": {
+      "type": "object",
+      "properties": {
+        "width_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "gap_at_anchor_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "extension_um": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "width_nm",
+        "gap_at_anchor_nm",
+        "extension_um"
+      ],
+      "additionalProperties": false
+    },
+    "pose": {
+      "type": "object",
+      "properties": {
+        "origin_um": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        },
+        "rotation_deg": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "origin_um",
+        "rotation_deg"
+      ],
+      "additionalProperties": false
+    },
+    "sampling": {
+      "type": "object",
+      "properties": {
+        "max_chord_error_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_width_error_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_step_um": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_points": {
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 200000
+        }
+      },
+      "required": [
+        "max_chord_error_nm",
+        "max_width_error_nm",
+        "max_step_um",
+        "max_points"
+      ],
+      "additionalProperties": false
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "uniqueItems": true
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "process": {
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Platform",
+          "type": "string"
+        },
+        "substrate": {
+          "const": "SOI",
+          "default": "SOI",
+          "title": "Substrate",
+          "type": "string"
+        },
+        "waveguide_type": {
+          "default": "rib",
+          "enum": [
+            "rib",
+            "strip"
+          ],
+          "title": "Waveguide Type",
+          "type": "string"
+        },
+        "silicon_thickness_nm": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Silicon Thickness Nm",
+          "type": "number"
+        },
+        "etch_depth_nm": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Etch Depth Nm",
+          "type": "number"
+        },
+        "box_thickness_nm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 100000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Box Thickness Nm"
+        },
+        "upper_cladding": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Upper Cladding"
+        },
+        "sidewall_angle_deg": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 90,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sidewall Angle Deg"
+        },
+        "core_material": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Core Material"
+        }
+      },
+      "required": [
+        "platform",
+        "silicon_thickness_nm",
+        "etch_depth_nm"
+      ],
+      "title": "ProcessConfig",
+      "type": "object"
+    },
+    "optical": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "maxLength": 40,
+          "title": "Band",
+          "type": "string"
+        },
+        "wavelength_start_nm": {
+          "exclusiveMinimum": 0,
+          "title": "Wavelength Start Nm",
+          "type": "number"
+        },
+        "wavelength_stop_nm": {
+          "exclusiveMinimum": 0,
+          "title": "Wavelength Stop Nm",
+          "type": "number"
+        },
+        "wavelength_center_nm": {
+          "exclusiveMinimum": 0,
+          "title": "Wavelength Center Nm",
+          "type": "number"
+        },
+        "polarization": {
+          "default": "TE0",
+          "enum": [
+            "TE0",
+            "TM0"
+          ],
+          "title": "Polarization",
+          "type": "string"
+        }
+      },
+      "required": [
+        "band",
+        "wavelength_start_nm",
+        "wavelength_stop_nm",
+        "wavelength_center_nm"
+      ],
+      "title": "OpticalConfig",
+      "type": "object"
+    },
+    "simulation": {
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "const": "lumerical",
+          "default": "lumerical",
+          "title": "Backend",
+          "type": "string"
+        },
+        "mesh_accuracy": {
+          "default": 2,
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Mesh Accuracy",
+          "type": "integer"
+        },
+        "simulation_time_ps": {
+          "default": 20,
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "title": "Simulation Time Ps",
+          "type": "number"
+        },
+        "auto_shutoff": {
+          "default": 1e-05,
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Auto Shutoff",
+          "type": "number"
+        },
+        "boundary": {
+          "const": "PML",
+          "default": "PML",
+          "title": "Boundary",
+          "type": "string"
+        },
+        "dimension": {
+          "const": "3D",
+          "default": "3D",
+          "title": "Dimension",
+          "type": "string"
+        },
+        "wavelength_points": {
+          "default": 1001,
+          "maximum": 100000,
+          "minimum": 50,
+          "title": "Wavelength Points",
+          "type": "integer"
+        }
+      },
+      "title": "SimulationConfig",
+      "type": "object"
+    },
+    "geometry": {
+      "type": "object",
+      "properties": {
+        "topology": {
+          "enum": [
+            "add_drop",
+            "all_pass"
+          ]
+        },
+        "centerline": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/circle"
+            },
+            {
+              "$ref": "#/$defs/ellipse"
+            },
+            {
+              "$ref": "#/$defs/racetrack"
+            }
+          ]
+        },
+        "width_profile": {
+          "$ref": "#/$defs/width_profile"
+        },
+        "buses": {
+          "type": "object",
+          "properties": {
+            "lower": {
+              "$ref": "#/$defs/bus"
+            },
+            "upper": {
+              "$ref": "#/$defs/bus"
+            }
+          },
+          "required": [
+            "lower"
+          ],
+          "additionalProperties": false
+        },
+        "pose": {
+          "$ref": "#/$defs/pose"
+        },
+        "sampling": {
+          "$ref": "#/$defs/sampling"
+        }
+      },
+      "required": [
+        "topology",
+        "centerline",
+        "width_profile",
+        "buses",
+        "pose",
+        "sampling"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "topology": {
+                "const": "add_drop"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "buses": {
+                "required": [
+                  "upper"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "buses": {
+                "not": {
+                  "required": [
+                    "upper"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "width_file": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "2.0-draft.1"
+        },
+        "kind": {
+          "const": "ringforge.width_profile"
+        },
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+        },
+        "profile": {
+          "$ref": "#/$defs/width_profile"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "profile_id",
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "process_file": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "2.0-draft.1"
+        },
+        "kind": {
+          "const": "ringforge.process_profile"
+        },
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+        },
+        "process": {
+          "$ref": "#/$defs/process"
+        },
+        "optical": {
+          "$ref": "#/$defs/optical"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "profile_id",
+        "process",
+        "optical"
+      ],
+      "additionalProperties": false
+    },
+    "simulation_file": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "2.0-draft.1"
+        },
+        "kind": {
+          "const": "ringforge.simulation_profile"
+        },
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+        },
+        "purpose": {
+          "enum": [
+            "geometry_preview",
+            "fdtd_validation"
+          ]
+        },
+        "simulation": {
+          "$ref": "#/$defs/simulation"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "profile_id",
+        "purpose",
+        "simulation"
+      ],
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "2.0-draft.1"
+        },
+        "kind": {
+          "const": "ringforge.batch"
+        },
+        "batch_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+        },
+        "files": {
+          "type": "object",
+          "properties": {
+            "designs": {
+              "type": "string",
+              "minLength": 1
+            },
+            "variations": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "designs",
+            "variations"
+          ],
+          "additionalProperties": false
+        },
+        "profiles": {
+          "type": "object",
+          "properties": {
+            "process": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "simulation": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "width": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "required": [
+            "process",
+            "simulation",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        "defaults": {
+          "type": "object",
+          "properties": {
+            "process_profile_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+            },
+            "simulation_profile_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+            },
+            "geometry_sampling": {
+              "$ref": "#/$defs/sampling"
+            }
+          },
+          "required": [
+            "process_profile_id",
+            "simulation_profile_id",
+            "geometry_sampling"
+          ],
+          "additionalProperties": false
+        },
+        "import_policy": {
+          "type": "object",
+          "properties": {
+            "duplicate": {
+              "const": "skip_identical"
+            },
+            "on_error": {
+              "const": "abort"
+            },
+            "preflight_required": {
+              "const": true
+            },
+            "dispatch": {
+              "const": "manual"
+            }
+          },
+          "required": [
+            "duplicate",
+            "on_error",
+            "preflight_required",
+            "dispatch"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "batch_id",
+        "files",
+        "profiles",
+        "defaults",
+        "import_policy"
+      ],
+      "additionalProperties": false
+    },
+    "design": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "2.0-draft.1"
+        },
+        "kind": {
+          "const": "ringforge.design"
+        },
+        "design_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "geometry": {
+          "$ref": "#/$defs/geometry"
+        },
+        "process": {
+          "$ref": "#/$defs/process"
+        },
+        "optical": {
+          "$ref": "#/$defs/optical"
+        },
+        "simulation": {
+          "$ref": "#/$defs/simulation"
+        },
+        "simulation_purpose": {
+          "enum": [
+            "geometry_preview",
+            "fdtd_validation"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "design_id",
+        "metadata",
+        "geometry",
+        "process",
+        "optical",
+        "simulation",
+        "simulation_purpose"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

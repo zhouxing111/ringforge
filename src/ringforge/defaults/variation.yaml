@@ -1,0 +1,5 @@
+variation:
+  cd_bias_nm: 0.0
+  etch_bias_nm: 0.0
+  silicon_bias_nm: 0.0
+  gap_bias_nm: 0.0

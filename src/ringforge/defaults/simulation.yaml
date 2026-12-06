@@ -1,0 +1,8 @@
+simulation:
+  backend: lumerical
+  mesh_accuracy: 2
+  simulation_time_ps: 20.0
+  auto_shutoff: 0.00001
+  boundary: PML
+  dimension: 3D
+  wavelength_points: 1001

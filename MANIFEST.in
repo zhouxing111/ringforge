@@ -1,0 +1,7 @@
+include README.md CHANGELOG.md CONTRIBUTING.md
+recursive-include docs *.md *.json
+recursive-include examples *.py *.md *.json *.csv
+recursive-include tests *.py
+recursive-include scripts *.py
+include RingForge.command RingForge.bat
+include .github/workflows/ci.yml

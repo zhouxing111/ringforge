@@ -1,0 +1,147 @@
+"""Versioned, unit-explicit contracts shared by the CLI, HTTP API and adapters."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class ProcessConfig(Model):
+    platform: str = Field(min_length=1, max_length=120)
+    substrate: Literal["SOI"] = "SOI"
+    waveguide_type: Literal["rib", "strip"] = "rib"
+    silicon_thickness_nm: float = Field(gt=0, le=2000)
+    etch_depth_nm: float = Field(gt=0, le=2000)
+    box_thickness_nm: float | None = Field(default=None, gt=0, le=100000)
+    upper_cladding: str | None = Field(default=None, max_length=120)
+    sidewall_angle_deg: float | None = Field(default=None, gt=0, le=90)
+    core_material: str | None = Field(default=None, max_length=120)
+
+    @model_validator(mode="after")
+    def valid_section(self):
+        if self.etch_depth_nm > self.silicon_thickness_nm:
+            raise ValueError("刻蚀深度不能超过顶硅厚度")
+        if self.waveguide_type == "strip" and self.etch_depth_nm != self.silicon_thickness_nm:
+            raise ValueError("strip 波导必须完全刻蚀；部分刻蚀请选择 rib")
+        return self
+
+    @computed_field
+    @property
+    def slab_thickness_nm(self) -> float:
+        return self.silicon_thickness_nm - self.etch_depth_nm
+
+
+class OpticalConfig(Model):
+    band: str = Field(max_length=40)
+    wavelength_start_nm: float = Field(gt=0)
+    wavelength_stop_nm: float = Field(gt=0)
+    wavelength_center_nm: float = Field(gt=0)
+    polarization: Literal["TE0", "TM0"] = "TE0"
+
+    @model_validator(mode="after")
+    def ordered_band(self):
+        if not self.wavelength_start_nm < self.wavelength_center_nm < self.wavelength_stop_nm:
+            raise ValueError("波长必须满足 start < center < stop")
+        return self
+
+
+class GeometryConfig(Model):
+    shape: Literal["circle", "ellipse", "racetrack", "width_modulated"] = "circle"
+    width_mode: Literal["uniform", "segment_sine", "legacy_theta"] = "uniform"
+    sampling_mode: Literal["auto", "arclength"] = "auto"
+    radius_um: float = Field(default=8, ge=1, le=1000)
+    axis_ratio: float = Field(default=1, ge=1, le=5)
+    straight_length_um: float = Field(default=4.5, ge=0, le=1000)
+    width_nm: float = Field(default=450, ge=100, le=5000)
+    bus_width_nm: float = Field(default=450, ge=100, le=5000)
+    gap_nm: float = Field(default=180, ge=10, le=5000)
+    delta_width_nm: float = Field(default=0, ge=0, le=5000)
+    shape_factor: float = Field(default=1, ge=1, le=8)
+    bus_extension_um: float = Field(default=3, ge=0.5, le=100)
+    samples: int = Field(default=512, ge=128, le=2048)
+
+    @model_validator(mode="before")
+    @classmethod
+    def preserve_legacy_width(cls, value):
+        if (
+            isinstance(value, dict)
+            and value.get("shape") == "width_modulated"
+            and "width_mode" not in value
+        ):
+            return {**value, "width_mode": "legacy_theta"}
+        return value
+
+    @model_validator(mode="after")
+    def consistent_shape(self):
+        if self.samples % 4:
+            raise ValueError("samples 必须为 4 的倍数，以覆盖四个耦合极点")
+        if self.shape in ("circle", "racetrack") and self.axis_ratio != 1:
+            raise ValueError("圆形和跑道形要求 axis_ratio=1")
+        if self.width_mode == "uniform" and self.delta_width_nm != 0:
+            raise ValueError("等宽模式要求 delta_width_nm=0")
+        if self.width_mode == "legacy_theta" and self.shape not in (
+            "width_modulated",
+            "circle",
+            "ellipse",
+        ):
+            raise ValueError("旧版角度线宽不支持跑道形，请选择分段弧长模式")
+        if (
+            self.width_mode == "legacy_theta"
+            and self.shape != "width_modulated"
+            and self.delta_width_nm != 0
+        ):
+            raise ValueError("旧版变宽请使用 width_modulated，或选择新的分段弧长模式")
+        if self.shape == "width_modulated" and self.width_mode != "legacy_theta":
+            raise ValueError("width_modulated 是旧版兼容形状；新模式请选择圆形或椭圆形")
+        return self
+
+
+class SimulationConfig(Model):
+    backend: Literal["lumerical"] = "lumerical"
+    mesh_accuracy: int = Field(default=2, ge=1, le=8)
+    simulation_time_ps: float = Field(default=20, gt=0, le=100000)
+    auto_shutoff: float = Field(default=1e-5, gt=0, lt=1)
+    boundary: Literal["PML"] = "PML"
+    dimension: Literal["3D"] = "3D"
+    wavelength_points: int = Field(default=1001, ge=50, le=100000)
+
+
+class VariationConfig(Model):
+    cd_bias_nm: float = Field(default=0, ge=-200, le=200)
+    etch_bias_nm: float = Field(default=0, ge=-100, le=100)
+    silicon_bias_nm: float = Field(default=0, ge=-100, le=100)
+    gap_bias_nm: float = Field(default=0, ge=-200, le=200)
+
+
+class ProjectConfig(Model):
+    schema_version: Literal["1.0"] = "1.0"
+    source_reference: str | None = Field(default=None, max_length=200)
+    process: ProcessConfig
+    optical: OpticalConfig
+    geometry: GeometryConfig = Field(default_factory=GeometryConfig)
+    simulation: SimulationConfig = Field(default_factory=SimulationConfig)
+    variation: VariationConfig = Field(default_factory=VariationConfig)
+
+    def input_dict(self) -> dict:
+        """Computed fields are output-only and must never re-enter configuration."""
+        data = self.model_dump()
+        data["process"].pop("slab_thickness_nm", None)
+        return data
+
+    def readiness(self) -> dict:
+        missing = [
+            key
+            for key in ("box_thickness_nm", "upper_cladding", "sidewall_angle_deg", "core_material")
+            if getattr(self.process, key) in (None, "")
+        ]
+        return {
+            "geometry_ready": True,
+            "process_complete": not missing,
+            "missing_process_fields": missing,
+            "solver_connected": False,
+            "simulation_ready": False,
+            "note": "v0.1 提供几何适配接口，尚未实现并验收完整 FDTD 仿真模板",
+        }

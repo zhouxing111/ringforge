@@ -1,0 +1,153 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "CBAND_PILOT_3X2",
+  "label": "C 波段 3×2 等周长基准",
+  "target_perimeter_um": 50.26548245743669,
+  "ellipse_axis_ratio": 1.2,
+  "racetrack_straight_length_um": 4.5,
+  "width_rule": "Wc + deltaW * sin(pi*u_segment) ** (2*p); circular/elliptical half-rings, racetrack bends only",
+  "width_exponent_p": 2,
+  "process_status": "provisional; material and cladding fields require confirmation",
+  "stage": "geometry_only",
+  "fdtd_validated": false,
+  "designs": [
+    {
+      "id": "D01",
+      "label": "圆形 · 等宽",
+      "name": "Circular Uniform",
+      "file": "D01.yaml",
+      "directory": "D01_Circular_Uniform",
+      "shape": "circle",
+      "width_mode": "uniform",
+      "minimum_width_nm": 450,
+      "maximum_width_nm": 450
+    },
+    {
+      "id": "D02",
+      "label": "圆形 · 非均匀线宽",
+      "name": "Circular Nonuniform",
+      "file": "D02.yaml",
+      "directory": "D02_Circular_Nonuniform",
+      "shape": "circle",
+      "width_mode": "segment_sine",
+      "minimum_width_nm": 450,
+      "maximum_width_nm": 750
+    },
+    {
+      "id": "D03",
+      "label": "椭圆形 · 等宽",
+      "name": "Elliptical Uniform",
+      "file": "D03.yaml",
+      "directory": "D03_Elliptical_Uniform",
+      "shape": "ellipse",
+      "width_mode": "uniform",
+      "minimum_width_nm": 450,
+      "maximum_width_nm": 450
+    },
+    {
+      "id": "D04",
+      "label": "椭圆形 · 非均匀线宽",
+      "name": "Elliptical Nonuniform",
+      "file": "D04.yaml",
+      "directory": "D04_Elliptical_Nonuniform",
+      "shape": "ellipse",
+      "width_mode": "segment_sine",
+      "minimum_width_nm": 450,
+      "maximum_width_nm": 750
+    },
+    {
+      "id": "D05",
+      "label": "跑道形 · 等宽",
+      "name": "Racetrack Uniform",
+      "file": "D05.yaml",
+      "directory": "D05_Racetrack_Uniform",
+      "shape": "racetrack",
+      "width_mode": "uniform",
+      "minimum_width_nm": 450,
+      "maximum_width_nm": 450
+    },
+    {
+      "id": "D06",
+      "label": "跑道形 · 非均匀线宽",
+      "name": "Racetrack Nonuniform",
+      "file": "D06.yaml",
+      "directory": "D06_Racetrack_Nonuniform",
+      "shape": "racetrack",
+      "width_mode": "segment_sine",
+      "minimum_width_nm": 450,
+      "maximum_width_nm": 750
+    }
+  ],
+  "corners": [
+    {
+      "id": "P00",
+      "directory": "P00_Nominal",
+      "variation": {
+        "cd_bias_nm": 0,
+        "etch_bias_nm": 0,
+        "silicon_bias_nm": 0,
+        "gap_bias_nm": 0
+      }
+    },
+    {
+      "id": "P01",
+      "directory": "P01_CD_Minus",
+      "variation": {
+        "cd_bias_nm": -10,
+        "etch_bias_nm": 0,
+        "silicon_bias_nm": 0,
+        "gap_bias_nm": 0
+      }
+    },
+    {
+      "id": "P02",
+      "directory": "P02_CD_Plus",
+      "variation": {
+        "cd_bias_nm": 10,
+        "etch_bias_nm": 0,
+        "silicon_bias_nm": 0,
+        "gap_bias_nm": 0
+      }
+    },
+    {
+      "id": "P03",
+      "directory": "P03_Etch_Minus",
+      "variation": {
+        "cd_bias_nm": 0,
+        "etch_bias_nm": -5,
+        "silicon_bias_nm": 0,
+        "gap_bias_nm": 0
+      }
+    },
+    {
+      "id": "P04",
+      "directory": "P04_Etch_Plus",
+      "variation": {
+        "cd_bias_nm": 0,
+        "etch_bias_nm": 5,
+        "silicon_bias_nm": 0,
+        "gap_bias_nm": 0
+      }
+    },
+    {
+      "id": "P05",
+      "directory": "P05_Si_Minus",
+      "variation": {
+        "cd_bias_nm": 0,
+        "etch_bias_nm": 0,
+        "silicon_bias_nm": -3,
+        "gap_bias_nm": 0
+      }
+    },
+    {
+      "id": "P06",
+      "directory": "P06_Si_Plus",
+      "variation": {
+        "cd_bias_nm": 0,
+        "etch_bias_nm": 0,
+        "silicon_bias_nm": 3,
+        "gap_bias_nm": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+schema_version: '1.0'
+source_reference: null
+process:
+  platform: SITRI (provisional)
+  substrate: SOI
+  waveguide_type: rib
+  silicon_thickness_nm: 220.0
+  etch_depth_nm: 130.0
+  box_thickness_nm: null
+  upper_cladding: null
+  sidewall_angle_deg: null
+  core_material: null
+optical:
+  band: C-band
+  wavelength_start_nm: 1530.0
+  wavelength_stop_nm: 1565.0
+  wavelength_center_nm: 1550.0
+  polarization: TE0
+geometry:
+  shape: circle
+  width_mode: uniform
+  sampling_mode: arclength
+  radius_um: 8.0
+  axis_ratio: 1.0
+  straight_length_um: 4.5
+  width_nm: 450
+  bus_width_nm: 450
+  gap_nm: 180
+  delta_width_nm: 0
+  shape_factor: 2
+  bus_extension_um: 3.0
+  samples: 1024
+simulation:
+  backend: lumerical
+  mesh_accuracy: 2
+  simulation_time_ps: 20.0
+  auto_shutoff: 1.0e-05
+  boundary: PML
+  dimension: 3D
+  wavelength_points: 1001
+variation:
+  cd_bias_nm: 0.0
+  etch_bias_nm: 0.0
+  silicon_bias_nm: 0.0
+  gap_bias_nm: 0.0

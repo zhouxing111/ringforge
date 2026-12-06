@@ -1,0 +1,21 @@
+{
+  "schema_version": "2.0-draft.1",
+  "kind": "ringforge.batch",
+  "batch_id": "B_EXAMPLE_GEOMETRY_001",
+  "files": {"designs": "designs.csv", "variations": "variations.csv"},
+  "profiles": {
+    "process": {"P_SOI220_DEMO": "profiles/process_soi220.json"},
+    "simulation": {"S_PREVIEW": "profiles/simulation_preview.json"},
+    "width": {
+      "WP_UNIFORM450": "widths/uniform450.json",
+      "WP_ASYM": "widths/asymmetric_points.json",
+      "WP_RACE": "widths/racetrack_segments.json"
+    }
+  },
+  "defaults": {
+    "process_profile_id": "P_SOI220_DEMO",
+    "simulation_profile_id": "S_PREVIEW",
+    "geometry_sampling": {"max_chord_error_nm": 1.0, "max_width_error_nm": 0.5, "max_step_um": 0.05, "max_points": 50000}
+  },
+  "import_policy": {"duplicate": "skip_identical", "on_error": "abort", "preflight_required": true, "dispatch": "manual"}
+}

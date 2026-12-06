@@ -1,0 +1,7 @@
+design_id,centerline_type,radius_um,a_um,b_um,bend_radius_um,straight_length_um,ring_width_nm,width_profile_id,upper_bus_width_nm,upper_gap_at_anchor_nm,lower_bus_width_nm,lower_gap_at_anchor_nm,bus_extension_um,label,tags
+C001,circle,8,,,,,450,,450,180,450,180,3,Circular uniform,baseline;circle
+C002,circle,8,,,,,,WP_ASYM,450,180,450,200,3,Circular asymmetric,circle;variable_width
+E001,ellipse,,10,8,,,450,,450,180,450,180,3,Elliptical uniform,baseline;ellipse
+E002,ellipse,,10,8,,,,WP_ASYM,450,180,450,200,3,Elliptical asymmetric,ellipse;variable_width
+R001,racetrack,,,,8,6,,WP_UNIFORM450,450,180,450,180,3,Racetrack uniform,baseline;racetrack
+R002,racetrack,,,,8,6,,WP_RACE,450,180,450,200,3,Racetrack bend widening,racetrack;variable_width

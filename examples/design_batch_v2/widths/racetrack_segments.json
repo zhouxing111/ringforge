@@ -1,0 +1,25 @@
+{
+  "schema_version": "2.0-draft.1",
+  "kind": "ringforge.width_profile",
+  "profile_id": "WP_RACE",
+  "profile": {
+    "mode": "segments",
+    "base_width_nm": 450,
+    "segments": [
+      {
+        "name": "left_widening",
+        "span": {"coordinate": "segment", "segment": "left_bend", "start_t": 0, "stop_t": 1},
+        "width_nm": 650,
+        "transition_in_um": 2,
+        "transition_out_um": 2
+      },
+      {
+        "name": "right_widening",
+        "span": {"coordinate": "segment", "segment": "right_bend", "start_t": 0, "stop_t": 1},
+        "width_nm": 700,
+        "transition_in_um": 2,
+        "transition_out_um": 2
+      }
+    ]
+  }
+}

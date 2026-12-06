@@ -1,0 +1,105 @@
+{
+  "schema_version": "2.0-draft.1",
+  "kind": "ringforge.design",
+  "design_id": "R002",
+  "metadata": {
+    "label": "Racetrack bend widening",
+    "notes": "",
+    "tags": [
+      "racetrack",
+      "variable_width"
+    ]
+  },
+  "geometry": {
+    "topology": "add_drop",
+    "centerline": {
+      "type": "racetrack",
+      "bend_radius_um": 8.0,
+      "straight_length_um": 6.0,
+      "bend_type": "circular"
+    },
+    "width_profile": {
+      "mode": "segments",
+      "base_width_nm": 450,
+      "segments": [
+        {
+          "name": "left_widening",
+          "span": {
+            "coordinate": "segment",
+            "segment": "left_bend",
+            "start_t": 0,
+            "stop_t": 1
+          },
+          "width_nm": 650,
+          "transition_in_um": 2,
+          "transition_out_um": 2
+        },
+        {
+          "name": "right_widening",
+          "span": {
+            "coordinate": "segment",
+            "segment": "right_bend",
+            "start_t": 0,
+            "stop_t": 1
+          },
+          "width_nm": 700,
+          "transition_in_um": 2,
+          "transition_out_um": 2
+        }
+      ]
+    },
+    "buses": {
+      "lower": {
+        "width_nm": 450.0,
+        "gap_at_anchor_nm": 200.0,
+        "extension_um": 3.0
+      },
+      "upper": {
+        "width_nm": 450.0,
+        "gap_at_anchor_nm": 180.0,
+        "extension_um": 3.0
+      }
+    },
+    "pose": {
+      "origin_um": [
+        0,
+        0
+      ],
+      "rotation_deg": 0
+    },
+    "sampling": {
+      "max_chord_error_nm": 1.0,
+      "max_width_error_nm": 0.5,
+      "max_step_um": 0.05,
+      "max_points": 50000
+    }
+  },
+  "process": {
+    "platform": "SITRI (provisional example)",
+    "substrate": "SOI",
+    "waveguide_type": "rib",
+    "silicon_thickness_nm": 220,
+    "etch_depth_nm": 130,
+    "box_thickness_nm": null,
+    "upper_cladding": null,
+    "sidewall_angle_deg": null,
+    "core_material": null
+  },
+  "optical": {
+    "band": "C-band",
+    "wavelength_start_nm": 1530,
+    "wavelength_stop_nm": 1565,
+    "wavelength_center_nm": 1550,
+    "polarization": "TE0"
+  },
+  "simulation": {
+    "backend": "lumerical",
+    "mesh_accuracy": 2,
+    "simulation_time_ps": 20,
+    "auto_shutoff": 1e-05,
+    "boundary": "PML",
+    "dimension": "3D",
+    "wavelength_points": 1001
+  },
+  "simulation_purpose": "geometry_preview"
+}

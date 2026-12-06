@@ -1,0 +1,8 @@
+corner_id,cd_bias_nm,etch_bias_nm,silicon_bias_nm,extra_gap_bias_nm
+P00_NOMINAL,0,0,0,0
+P01_CD_MINUS,-10,0,0,0
+P02_CD_PLUS,10,0,0,0
+P03_ETCH_MINUS,0,-2,0,0
+P04_ETCH_PLUS,0,2,0,0
+P05_SI_MINUS,0,0,-1,0
+P06_SI_PLUS,0,0,1,0

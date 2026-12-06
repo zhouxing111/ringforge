@@ -1,0 +1,9 @@
+geometry:
+  shape: circle
+  width_mode: uniform
+  sampling_mode: arclength
+  radius_um: 8.0
+  axis_ratio: 1.0
+  straight_length_um: 0.0
+  delta_width_nm: 0.0
+  shape_factor: 2.0

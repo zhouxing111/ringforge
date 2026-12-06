@@ -1,0 +1,9 @@
+geometry:
+  shape: ellipse
+  width_mode: segment_sine
+  sampling_mode: arclength
+  radius_um: 7.257724213205976
+  axis_ratio: 1.2
+  straight_length_um: 0.0
+  delta_width_nm: 300.0
+  shape_factor: 2.0

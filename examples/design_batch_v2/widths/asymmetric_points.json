@@ -1,0 +1,21 @@
+{
+  "schema_version": "2.0-draft.1",
+  "kind": "ringforge.width_profile",
+  "profile_id": "WP_ASYM",
+  "profile": {
+    "mode": "control_points",
+    "coordinate": "normalized_arclength",
+    "interpolation": "periodic_smoothstep",
+    "points": [
+      {"u": 0.00, "width_nm": 450},
+      {"u": 0.04, "width_nm": 450},
+      {"u": 0.20, "width_nm": 650},
+      {"u": 0.30, "width_nm": 650},
+      {"u": 0.46, "width_nm": 450},
+      {"u": 0.54, "width_nm": 450},
+      {"u": 0.70, "width_nm": 700},
+      {"u": 0.80, "width_nm": 700},
+      {"u": 0.96, "width_nm": 450}
+    ]
+  }
+}

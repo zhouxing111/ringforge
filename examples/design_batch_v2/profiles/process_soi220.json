@@ -1,0 +1,23 @@
+{
+  "schema_version": "2.0-draft.1",
+  "kind": "ringforge.process_profile",
+  "profile_id": "P_SOI220_DEMO",
+  "process": {
+    "platform": "SITRI (provisional example)",
+    "substrate": "SOI",
+    "waveguide_type": "rib",
+    "silicon_thickness_nm": 220,
+    "etch_depth_nm": 130,
+    "box_thickness_nm": null,
+    "upper_cladding": null,
+    "sidewall_angle_deg": null,
+    "core_material": null
+  },
+  "optical": {
+    "band": "C-band",
+    "wavelength_start_nm": 1530,
+    "wavelength_stop_nm": 1565,
+    "wavelength_center_nm": 1550,
+    "polarization": "TE0"
+  }
+}

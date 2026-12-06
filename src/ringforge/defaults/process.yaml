@@ -1,0 +1,16 @@
+process:
+  platform: SITRI (provisional)
+  substrate: SOI
+  waveguide_type: rib
+  silicon_thickness_nm: 220.0
+  etch_depth_nm: 130.0
+  box_thickness_nm: null
+  upper_cladding: null
+  sidewall_angle_deg: null
+  core_material: null
+optical:
+  band: C-band
+  wavelength_start_nm: 1530.0
+  wavelength_stop_nm: 1565.0
+  wavelength_center_nm: 1550.0
+  polarization: TE0

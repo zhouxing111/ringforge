@@ -1,0 +1,13 @@
+geometry:
+  shape: circle
+  width_mode: uniform
+  radius_um: 8.0
+  axis_ratio: 1.0
+  straight_length_um: 4.5
+  width_nm: 450.0
+  bus_width_nm: 450.0
+  gap_nm: 180.0
+  delta_width_nm: 0.0
+  shape_factor: 1.0
+  bus_extension_um: 3.0
+  samples: 512

@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ringforge/
+dist/
+build/
+.DS_Store
+node_modules/
+artifacts/
+RingForge.app/
+
+# Existing research workspace; keep the software repository focused on source and examples.
+/1118原始数据/
+/1130Cband标准微环/
+/analysis/
+/reports/
+/汇报/
+
+# Local solver projects and generated field data.
+*.fsp
+*.lms
+*.h5
+*.hdf5
