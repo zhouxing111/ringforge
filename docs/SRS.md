@@ -1,4 +1,4 @@
-# SRS 与需求追踪 · v0.2.0 Desktop
+# SRS 与需求追踪 · v0.3.0 Desktop
 
 | ID | 需求与验收 | 实现 | 自动验证 |
 | --- | --- | --- | --- |
@@ -20,6 +20,9 @@
 | FR-016 | 圆 / 椭圆 / 跑道与等宽 / 分段弧长变宽独立，保留旧配方 | paths/geometry/models | test_benchmarks.py、test_geometry.py |
 | FR-017 | 六组 C 波段等周长基准，可预览载入和保存派生设计 | benchmarks/library/desktop | test_benchmarks.py、test_desktop.py |
 | FR-018 | 导出 42 几何工况，不覆盖结果，明确未运行 FDTD | benchmarks/cli | test_benchmarks.py + CLI 实际导出 |
+| FR-019 | 冻结任务输入和版本，串行执行，失败 / 中断可重试且保留历史 | jobs/solver_worker | test_jobs.py |
+| FR-020 | 专属可见 FDTD 会话，模板冻结、对象预检与自动几何 / 源 / 监视器更新 | solver_worker | 录制式 API 测试；真实 Windows 待验收 |
+| FR-021 | 原生连接、入队、开始、当前项完成后停止、日志与有效结果刷新 | desktop/queue_page | test_desktop.py；真实许可证待验收 |
 | NFR-001 | 安装包包含默认配置、Qt 界面、图标与本地文档 | pyproject | wheel 构建与内容检查 |
 | NFR-002 | 字段、有限值、物理关系与 HTTP 错误明确 | models/server | test_api.py、test_config_storage.py |
 | NFR-003 | 版本冲突拒绝覆盖；原子保存无残留临时文件 | storage | test_config_storage.py |

@@ -24,7 +24,7 @@ class LumericalGeometryAdapter:
         if process.sidewall_angle_deg is None:
             raise ValueError("请先确认侧壁角")
         if process.sidewall_angle_deg != 90:
-            raise NotImplementedError("v0.1 挤出适配器仅支持已确认的 90° 侧壁")
+            raise NotImplementedError("挤出适配器仅支持已确认的 90° 侧壁")
         polygons = [*geometry["ring_polygons"], *geometry["bus_polygons"]]
         if process.slab_thickness_nm > 0:
             all_points = np.vstack([np.asarray(p) for p in polygons])

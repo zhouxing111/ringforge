@@ -143,5 +143,5 @@ class ProjectConfig(Model):
             "missing_process_fields": missing,
             "solver_connected": False,
             "simulation_ready": False,
-            "note": "v0.1 提供几何适配接口，尚未实现并验收完整 FDTD 仿真模板",
+            "note": "静态配置检查不代表仿真就绪；请在仿真队列连接模板并通过工作站预检与物理验收",
         }

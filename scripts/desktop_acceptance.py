@@ -33,7 +33,7 @@ def main():
     assert window.geometry_valid, window.banner.text()
     if window.session.catalog.datasets:
         assert window.analysis_valid, window.analysis_page.statistics.text()
-    pages = ["geometry", "process", "analysis", "docs"]
+    pages = ["geometry", "process", "analysis", "docs", "queue"]
     for index, name in enumerate(pages):
         window.navigation.setCurrentRow(index)
         app.processEvents()

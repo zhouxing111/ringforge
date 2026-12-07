@@ -24,6 +24,7 @@ QPushButton:pressed { background: #dfefea; }
 QPushButton:disabled { color: #aab9c0; background: #f5f7f8; }
 QPushButton#primary { background: #208478; color: white; border: 1px solid #208478; }
 QPushButton#primary:hover { background: #176f65; }
+QPushButton#primary:disabled { color: #aab9c0; background: #f5f7f8; border-color: #d4e0e5; }
 QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox { background: white; border: 1px solid #d6e1e7; border-radius: 4px; padding: 7px; min-height: 19px; selection-background-color: #a5d7cd; }
 QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus { border-color: #59a497; }
 QLineEdit:disabled { background: #f4f7f9; color: #91a4af; }

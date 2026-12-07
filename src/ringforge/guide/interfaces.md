@@ -91,7 +91,9 @@ receipt = adapter.build(session, geometry, effective.process)
 
 适配器通过 addpoly、addrect、set 创建硅环、两条总线和残余 Slab，接收米制顶点。它不设置 BOX、上包层、仿真区域、光源、端口监视器或网格，也不调用 run。几何导出不是可运行的完整电磁仿真模型。
 
-未来完整 SimulationBackend 应接收不可变配置快照和 Geometry，输出 solver_name、solver_version、solver_status、原始光谱、归一化约定与质量控制记录。不能仅以求解器结束状态作为通过条件。
+自动运行入口已加入「仿真队列」：jobs.py 冻结参数与任务状态，solver_worker.TemplateRunner 读取已适配的完整 FSP 模板，调用几何适配器后自动定位源 / 监视器，设置扫描并运行。solver_worker.serve 通过独立进程接收 connect / run / shutdown JSON 行消息，返回连接、批次和任务事件；停止调度通过工作区 stop-after-current 文件在任务间生效。原几何示例脚本保持只建模行为。
+
+模板契约、具体自动修改范围及结果文件见「FDTD 自动排队接入」。生产执行需要 Windows 授权工作站；本地只完成录制式 API 和 UI 测试。结果同时记录 solver_version、config_hash、template_sha256、原始功率、符号约定及未验证的收敛状态；不能仅以求解器返回作为物理通过条件。
 
 ## 光谱输入与分析输出
 

@@ -168,9 +168,10 @@ class GeometryPage(EditorPage):
         inspect_layout.addWidget(line)
         self.process = label("")
         inspect_layout.addWidget(self.process)
-        inspect_layout.addWidget(label("Lumerical FDTD\nWindows 工作站 · 未连接", "cardTitle"))
+        self.solver_label = label("Lumerical FDTD\nWindows 工作站 · 未连接", "cardTitle")
+        inspect_layout.addWidget(self.solver_label)
         inspect_layout.addWidget(
-            label("当前可生成与导出几何。完整仿真模板、材料与收敛验证待工作站接入。", "muted")
+            label("在仿真队列连接基准模板。模板兼容性、模式和收敛仍需工作站验收。", "muted")
         )
         inspect_layout.addStretch()
         inspector.setMinimumWidth(190)
@@ -287,7 +288,7 @@ class ProcessPage(EditorPage):
         ):
             self.add_field(simulation, "simulation", key, title, config["simulation"][key], unit)
         simulation.addWidget(
-            label("3D · PML · Lumerical\n当前仅保存运行意图，不执行 FDTD。", "muted")
+            label("3D · PML · Lumerical\n参数入队后冻结；在仿真队列连接模板并开始运行。", "muted")
         )
         simulation.addStretch()
         for title, widget in (
@@ -556,6 +557,7 @@ class DocsPage(QWidget):
         for key, title in (
             ("quickstart", "快速入门"),
             ("benchmarks", "C 波段基准库"),
+            ("fdtd_queue", "FDTD 自动排队接入"),
             ("interfaces", "输入输出与 Windows 接入"),
             ("architecture", "架构与版本范围"),
         ):

@@ -16,6 +16,7 @@ models.py → paths.py / geometry.py / analysis.py
 plotting.py / storage.py / datasets.py
                  ↓
 Windows GeometrySession 适配器（backends.py）
+Qt 仿真队列 → QProcess / JSON lines → solver_worker → lumapi（Windows）
 ```
 
 领域计算不导入 Qt、FastAPI、数据库或 lumapi。客户端控件没有第二套几何公式或性能公式。Matplotlib 是唯一图表实现，Qt 使用 QSvgRenderer 与 QGraphicsView 在原生控件中呈现同源 SVG，导出复用同一函数。没有 WebView 或本地 HTTP 调用。绘图通过进程内锁串行保护 Matplotlib 状态。
@@ -39,12 +40,14 @@ CSV 自动发现只读取工作空间内符合表头约定、大小不超过 2 M
 | 六组冻结基准与 42 工况几何导出 | CSV 批量事务导入与求解调度 |
 | 拓扑、间隙与曲率校验 | PDK DRC、侧壁与工艺模型 |
 | 工艺扰动的显式几何预览 | 统计制造模型与相关性 |
-| 本地配置与不可变设计快照 | Job Manager、重试、断点恢复 |
+| 配置、设计快照、持久任务、失败重试与中断识别 | 求解器内部断点续算、远程工作站桥接 |
 | CSV 光谱、统一绘图和采样指标 | 拟合、模态跟踪、收敛验证 |
-| Windows 几何适配接口 | 工作站许可证和求解器集成验收 |
+| Windows 几何适配与模板执行队列 | 工作站许可证、模板兼容性和物理验收 |
 | Python API、CLI、原生 Qt 客户端 | GDS、AI 优化、HDF5 大场数据 |
 
-界面只展示真实存在的数据、设计和验证状态，不提供无执行后端的 Run 按钮。
+「开始排队运行」需要真实工作进程完成连接与模板预检；未连接时禁用。测试使用录制式 API，生产界面没有模拟求解成功模式。队列状态不代替物理验证状态。
+
+jobs.py 管理独立 jobs.sqlite3，配置、配置指纹和软件版本入队时冻结。solver_worker 以 OS 文件锁限制同工作区单一所有者，所有 lumapi 调用在同一专属进程顺序执行。Qt 只处理消息与状态，不在界面线程中导入 lumapi 或执行 run。模板 SHA256 和输出路径独立保存，失败与重试不覆盖历史目录。断点恢复指任务级中断识别与重新排队，不代表恢复求解器内部状态。
 
 ## 质量策略
 

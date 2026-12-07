@@ -216,7 +216,7 @@ def test_desktop_import_has_no_web_dependency():
 
 def test_native_local_documentation_available(native_window):
     browsers = native_window.docs_page.findChildren(QTextBrowser)
-    assert len(browsers) == 4
+    assert len(browsers) == 5
     assert any("Windows" in browser.toPlainText() for browser in browsers)
     assert all(not browser.openExternalLinks() for browser in browsers)
 
@@ -258,3 +258,54 @@ def test_width_mode_can_be_changed_independently_of_shape(native_window, qt_app)
     )
     wait_for(qt_app, lambda: window.geometry_valid)
     assert window.session.validated().geometry.delta_width_nm == 0
+
+
+def test_native_queue_freezes_inputs_and_applies_current_process_to_six_cases(native_window):
+    window = native_window
+    queue = window.queue_page
+    assert not queue.start_button.isEnabled()
+    queue.add_current()
+    window.session.change("process", "silicon_thickness_nm", 230)
+    queue.add_pilot()
+    rows = queue.store.rows()
+    assert len(rows) == 7
+    assert json.loads(rows[0]["config_json"])["process"]["silicon_thickness_nm"] == 220
+    assert all(
+        json.loads(row["config_json"])["process"]["silicon_thickness_nm"] == 230 for row in rows[1:]
+    )
+    assert {json.loads(row["config_json"])["geometry"]["shape"] for row in rows[1:]} == {
+        "circle",
+        "ellipse",
+        "racetrack",
+    }
+    assert all(row["status"] == "pending" for row in rows)
+
+
+def test_native_queue_captures_start_scope_and_keeps_later_inputs_pending(
+    native_window, monkeypatch
+):
+    queue = native_window.queue_page
+    queue.add_pilot()
+    commands = []
+    monkeypatch.setattr(queue, "send", lambda command, **data: commands.append((command, data)))
+    queue.handle_event(
+        {"event": "connected", "version": "TEST_PROTOCOL", "template_sha256": "test"}
+    )
+    queue.start_batch()
+    assert commands[0][0] == "run" and len(commands[0][1]["job_ids"]) == 6
+    assert queue.busy
+    queue.add_current()
+    assert len(queue.store.rows()) == 7
+    queue.stop_batch()
+    assert queue.store.stop_path.exists()
+    queue.handle_event({"event": "batch_finished"})
+    assert not queue.busy
+    assert len(commands[0][1]["job_ids"]) == 6
+
+
+def test_native_window_protects_active_solver_queue(native_window):
+    window = native_window
+    window.queue_page.busy = True
+    assert not window.close()
+    assert window.isVisible()
+    window.queue_page.busy = False

@@ -27,6 +27,7 @@ from ringforge.analysis import analyze_spectrum
 from ringforge.config import default_config, load_config
 from ringforge.desktop.dialogs import BenchmarkDialog, ImportDialog, SnapshotDialog
 from ringforge.desktop.pages import AnalysisPage, DocsPage, GeometryPage, ProcessPage
+from ringforge.desktop.queue_page import QueuePage
 from ringforge.desktop.session import DesktopSession
 from ringforge.desktop.widgets import Task, button, label
 from ringforge.exports import geometry_bundle
@@ -38,6 +39,7 @@ TITLES = [
     ("PROCESS & SIMULATION", "工艺与仿真配置", "编辑默认工艺和运行意图，未知信息保留为空。"),
     ("DATA & INSIGHT", "数据分析", "读取真实光谱，用同一套算法分析并导出图表。"),
     ("BUILD & CONNECT", "接口与文档", "本地使用指南、几何输入输出与 Windows 工作站接入。"),
+    ("FDTD & QUEUE", "仿真队列", "连接 Windows 工作站，按基准模板串行生成工程、运行并回传结果。"),
 ]
 
 
@@ -94,7 +96,13 @@ class MainWindow(QMainWindow):
         self.navigation = QListWidget()
         self.navigation.setObjectName("navigation")
         self.navigation.addItems(
-            ["01   几何工作台", "02   工艺与仿真配置", "03   数据分析", "04   接口与文档"]
+            [
+                "01   几何工作台",
+                "02   工艺与仿真配置",
+                "03   数据分析",
+                "04   接口与文档",
+                "05   仿真队列",
+            ]
         )
         side.addWidget(self.navigation)
         side.addStretch()
@@ -132,7 +140,20 @@ class MainWindow(QMainWindow):
         self.process_page = ProcessPage(self.session.config)
         self.analysis_page = AnalysisPage(self.session.catalog)
         self.docs_page = DocsPage()
-        for page in (self.geometry_page, self.process_page, self.analysis_page, self.docs_page):
+        self.queue_page = QueuePage(self.session.store.root, lambda: self.session.validated())
+        self.queue_page.datasets_changed.connect(self.refresh_datasets)
+        self.queue_page.connection_changed.connect(
+            lambda connected: self.geometry_page.solver_label.setText(
+                "Lumerical FDTD\nWindows 工作站 · " + ("已连接" if connected else "未连接")
+            )
+        )
+        for page in (
+            self.geometry_page,
+            self.process_page,
+            self.analysis_page,
+            self.docs_page,
+            self.queue_page,
+        ):
             self.pages.addWidget(page)
         body.addWidget(self.pages, 1)
         outer.addWidget(content, 1)
@@ -198,7 +219,7 @@ class MainWindow(QMainWindow):
         self.library_button.setVisible(index == 0)
         self.save_button.setVisible(index in (0, 1))
         self.save_button.setText("保存设计" if index == 0 else "保存配置")
-        self.export_button.setVisible(index != 3)
+        self.export_button.setVisible(index in (0, 1, 2))
 
     def notify(self, message: str, error: bool = False):
         self.banner.setObjectName("bannerError" if error else "banner")
@@ -218,6 +239,8 @@ class MainWindow(QMainWindow):
     @Slot(str, str, object)
     def edit_config(self, section, key, value):
         self.session.change(section, key, value)
+        if section == "process":
+            self.queue_page.confirmed.setChecked(False)
         self.update_title()
         self.process_page.update_derived(self.session.config)
         self.schedule_geometry()
@@ -419,6 +442,8 @@ class MainWindow(QMainWindow):
     def reload_editors(self):
         self.geometry_page.load(self.session.config)
         self.process_page.load(self.session.config)
+        if self.session.config["process"] != self.queue_page.store.settings().process_reference:
+            self.queue_page.confirmed.setChecked(False)
         self.update_title()
         self.schedule_geometry()
 
@@ -431,6 +456,9 @@ class MainWindow(QMainWindow):
         self.notify("已恢复表单中的初始默认值，尚未保存。")
 
     def open_workspace(self):
+        if self.queue_page.worker_alive:
+            self.notify("请先在仿真队列断开 FDTD 连接，再切换工作区。", True)
+            return
         path = QFileDialog.getExistingDirectory(
             self, "打开研究工作区", str(self.session.store.root)
         )
@@ -443,6 +471,14 @@ class MainWindow(QMainWindow):
             self.generations["geometry"] += 1
             self.generations["analysis"] += 1
             self.session = session
+            self.queue_page.store = self.queue_page.store.__class__(session.store.root)
+            settings = self.queue_page.store.settings()
+            for key, field in self.queue_page.fields.items():
+                field.setText(str(getattr(settings, key)))
+            for key, combo in self.queue_page.signs.items():
+                combo.setCurrentIndex(combo.findData(getattr(settings, key)))
+            self.queue_page.confirmed.setChecked(False)
+            self.queue_page.refresh()
             self.project_name.setText(session.store.root.name)
             self.path_status.setText(str(session.store.root))
             self.reload_editors()
@@ -559,6 +595,12 @@ class MainWindow(QMainWindow):
             canvas.fit()
 
     def closeEvent(self, event):
+        if not self.queue_page.shutdown_for_close():
+            self.notify(
+                "FDTD 仍在运行或断开中。可在仿真队列请求本轮结束后停止，完成后再关闭。", True
+            )
+            event.ignore()
+            return
         if not self.may_replace():
             event.ignore()
             return

@@ -1,6 +1,6 @@
 # RingForge · 微环研究基础设施
 
-一个采用 **PySide6 / Qt 原生桌面界面**的 Python 科学计算工具，提供微环参数配置、模块化几何生成与校验、光谱分析和文件导出。当前版本 **0.2.0 Desktop / Phase 0**。
+一个采用 **PySide6 / Qt 原生桌面界面**的 Python 科学计算工具，提供微环参数配置、模块化几何生成与校验、光谱分析和文件导出。当前版本 **0.3.0 Desktop / Phase 0**。
 
 ## 现在可以使用
 
@@ -14,8 +14,9 @@
 - **桌面客户端**：独立窗口、原生菜单和文件对话框；支持切换工作区、快捷键、缩放平移、离线文档和未保存修改保护。直接调用本地计算模块，不启动服务器、不使用浏览器或 WebView。
 - **统一绘图**：桌面、CLI、Python API 均调用 `ringforge.plotting`，导出 SVG / PNG / PDF，分析记录可导出 JSON / CSV。
 - **Windows 几何适配**：将统一的 SI 坐标交给工作站 `lumapi`；提供可检查的脚本和接口说明。
+- **FDTD 仿真队列**：在 Windows 同机工作站连接经过一次性适配的 `.fsp` 模板；预检、冻结任务、串行运行、停止调度、失败记录、独立结果导出和统一分析。工作进程与 Qt 客户端分离，采用可见的专属 FDTD 会话。
 
-**真实全波仿真尚未实现与验收。** 当前不自动启动 FDTD、不批量采集数据；采样 Q 不是已收敛的 Loaded Q，几何检查不是代工厂 DRC。
+**真实工作站与模板兼容性尚未验收。** 队列接口已实现并通过录制式 API 测试；真实执行需要 Windows 上有效的 lumapi、许可证与已适配模板。运行成功不等于通过模式、归一化与收敛验证；采样 Q 不是已收敛的 Loaded Q，几何检查不是代工厂 DRC。
 
 ## 启动
 
@@ -72,6 +73,7 @@ svg = render_geometry(geometry, project, fmt="svg")
 
 - [快速入门](src/ringforge/guide/quickstart.md)
 - [六组 C 波段基准、线宽规则与 42 工况导出](src/ringforge/guide/benchmarks.md)
+- [一次性模板适配与 FDTD 自动排队运行](src/ringforge/guide/fdtd_queue.md)
 - [输入输出、几何公式及 Windows 接入](src/ringforge/guide/interfaces.md)
 - [架构、版本边界与扩展方法](src/ringforge/guide/architecture.md)
 - [产品需求 PRD](docs/PRD.md)、[技术需求与验收 SRS / RTM](docs/SRS.md)、[架构决策 SDD](docs/SDD.md)
@@ -100,6 +102,6 @@ ruff format --check src tests examples scripts
 python -m build --no-isolation
 ```
 
-下一阶段：在 Windows 工作站验证 `lumapi`，补齐工艺材料、侧壁角、BOX 与上包层，建立直波导校准与全环模板，再加入任务调度、收敛验收和批量数据采集。当前开源许可证尚未选定，仓库没有包含 PDK 或商业求解器。
+下一阶段：用实际 `.fsp` 在 Windows 验收连接与模板映射，完成直波导校准、模式和网格 / 时间收敛，再执行六组物理基准及后续扰动实验。当前开源许可证尚未选定，仓库没有包含 PDK 或商业求解器。
 
 开发者需要 HTTP 数据接口时可额外安装 `.[api]`，手动运行 `ringforge api`。该可选服务只返回数据，没有网页操作界面；桌面客户端不依赖它。
