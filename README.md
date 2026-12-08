@@ -1,111 +1,127 @@
-# RingForge · 微环研究基础设施
+# RingForge
 
-一个采用 **PySide6 / Qt 原生桌面界面**的 Python 科学计算工具，提供微环参数配置、模块化几何生成与校验、光谱分析和文件导出。当前版本 **0.3.1 Desktop / Phase 0**。
+**简体中文** | [English](README.en.md)
 
-## 现在可以使用
+**微环谐振器设计、FDTD 自动仿真与光谱分析。**
 
-默认工作波段为 **C-band：1530–1565 nm，中心波长 1550 nm，TE0**，可在客户端的「工艺与仿真配置 → 光学」中修改。历史数据保留原始波长与波段，不随项目默认配置重写。
+`v0.3.1` · 原生桌面应用 · Python 3.11+ · [MIT License](LICENSE)
 
-- **工艺配置**：查看和修改工艺、光学与 FDTD 运行意图；Slab 自动计算；未知工艺信息保留为空。保存采用校验、原子写入和版本冲突检测。
-- **几何工作台**：圆、椭圆、跑道形，中心线与线宽分布独立设置；等宽或分段弧长正弦变宽；结构、截面与线宽曲线预览；实际间隙、边界拓扑与曲率检查。
-- **C 波段基准库**：工具栏「基准几何库」载入 D01–D06 六组等周长对照，手动编辑并保存派生设计；CLI 可导出 42 个几何工况及可追溯清单。
-- **设计快照**：配置指纹、软件版本和实际几何作为同一条 SQLite 记录保存；可重新载入。
-- **数据分析**：发现已有标准光谱 CSV；导入新 CSV 并指定列、单位与 Drop 方向；多光谱对比、波长窗口、相对 dB、谐振采样分析。
-- **桌面客户端**：独立窗口、原生菜单和文件对话框；支持切换工作区、快捷键、缩放平移、离线文档和未保存修改保护。直接调用本地计算模块，不启动服务器、不使用浏览器或 WebView。
-- **统一绘图**：桌面、CLI、Python API 均调用 `ringforge.plotting`，导出 SVG / PNG / PDF，分析记录可导出 JSON / CSV。
-- **Windows 几何适配**：将统一的 SI 坐标交给工作站 `lumapi`；提供可检查的脚本和接口说明。
-- **FDTD 仿真队列**：在 Windows 同机工作站连接经过一次性适配的 `.fsp` 模板；预检、冻结任务、串行运行、停止调度、失败记录、独立结果导出和统一分析。工作进程与 Qt 客户端分离，采用可见的专属 FDTD 会话。
+[下载 Windows 版](https://github.com/zhouxing111/ringforge/releases/latest) · [开始使用](#开始使用) · [FDTD 接入](src/ringforge/guide/fdtd_queue.md) · [文档](#文档)
 
-**真实工作站与模板兼容性尚未验收。** 队列接口已实现并通过录制式 API 测试；真实执行需要 Windows 上有效的 lumapi、许可证与已适配模板。运行成功不等于通过模式、归一化与收敛验证；采样 Q 不是已收敛的 Loaded Q，几何检查不是代工厂 DRC。
+![RingForge 中的变宽跑道形微环设计](docs/images/ringforge-geometry.png)
 
-## Windows 单文件版
+RingForge 把微环建模、仿真排队和光谱分析放进同一个桌面窗口。调整尺寸时，可以直接看到器件轮廓和线宽变化；设计确定后，可以沿用已经跑通的 Lumerical 工程批量运行，再比较不同设计的 Through / Drop 光谱。
 
-从 [Releases](https://github.com/zhouxing111/ringforge/releases) 下载 `RingForge.exe`，双击即可运行，无需安装 Python。FDTD 队列可直接使用本程序作为工作进程，只需指定 Ansys `api\python` 目录和已适配的 `.fsp` 模板；首次运行会在「文档\RingForge」创建工作区。
+我们希望把反复修改结构、调整监视器和整理结果的时间省下来，让研究者更容易比较几何形状、线宽分布和工艺偏差的影响。几何设计和已有光谱分析可以独立使用，无需安装商业求解器。
 
-## 启动
+## 可以做什么
 
-需要 Python 3.11+。建议为 Windows 求解器使用 Ansys 安装版本明确支持的 Python 解释器，并在工作站单独验证。
+- **设计微环。** 支持圆形、椭圆形和跑道形，可分别设置中心线与线宽分布。修改半径、直段长度、波导宽度和耦合间隙，预览俯视图、截面及线宽曲线，并检查边界、实际间隙和曲率。
+- **自动批量仿真。** 通过 Lumerical Python API（`lumapi`）使用适配后的 `.fsp` 模板，自动生成结构、调整光源与监视器、依次运行任务，保存独立工程和光谱。支持当前任务结束后停止、失败记录和重试。
+- **分析光谱。** 导入仿真或测量得到的 CSV，对比 Through / Drop 曲线，识别谐振，计算 FSR 和采样 Q。支持线性功率、相对 dB 显示，以及 SVG、PDF、PNG、CSV 和 JSON 导出。
+- **研究工艺偏差。** 调整线宽、顶硅厚度和刻蚀深度，查看对应的实际几何、耦合间隙与 Slab 厚度。保存设计后，可以随时重新载入和比较。
+
+FDTD 自动化目前面向 **Windows 本地工作站**。执行接口已实现，实际模板兼容性与网格、时间收敛仍在验证中；首次使用请先验证一个标准环，再扩展到批量任务。光谱中的采样 Q 用于初步比较，不等同于已收敛的 Loaded Q。
+
+## 六种典型微环设计
+
+内置六组等周长设计，可直接载入、修改和导出，用来比较形状与线宽分布。
+
+| 中心线形状 | 等宽 | 非均匀线宽 |
+| --- | --- | --- |
+| 圆形 | D01 | D02 |
+| 椭圆形 | D03 | D04 |
+| 跑道形 | D05 | D06 |
+
+六组中心线周长均为约 **50.2655 µm**。等宽设计为 450 nm，变宽设计为 450–750 nm；跑道形只在弯道增宽，直段保持 450 nm。
+
+默认工作在 **C 波段，1530–1565 nm，参考中心波长 1550 nm，TE0 模式**，可按研究需要修改。结合六个制造扰动工况，可导出 **42 组几何案例**；导出几何不会自动运行这 42 组 FDTD。尺寸、线宽公式和工况说明见[基准设计文档](src/ringforge/guide/benchmarks.md)。
+
+## 开始使用
+
+### Windows：下载后直接运行
+
+从 [Releases](https://github.com/zhouxing111/ringforge/releases/latest) 下载 **`RingForge.exe`**，双击运行，无需另外安装 Python。首次启动会创建 `Documents/RingForge` 工作区。
+
+要运行 FDTD，还需要在同一台 Windows 电脑上安装 Lumerical FDTD、配置有效许可证，并准备适配后的 `.fsp` 模板。单文件版可直接启动自己的仿真工作进程，无需为队列额外配置 Python 环境。
+
+### 从源码安装
+
+需要 Python 3.11 或更高版本。macOS 和 Linux 目前通过源码运行；使用 `lumapi` 时，请同时确认 Python 与所安装的 Ansys 版本兼容。
 
 ```bash
+git clone https://github.com/zhouxing111/ringforge.git
+cd ringforge
 python -m venv .venv
-# macOS / Linux
-.venv/bin/python -m pip install -e '.[dev]'
+```
+
+macOS / Linux：
+
+```bash
+.venv/bin/python -m pip install -e .
 .venv/bin/ringforge desktop --workspace .
 ```
 
 Windows PowerShell：
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e .
 .\.venv\Scripts\ringforge-desktop.exe --workspace .
 ```
 
-当前工作区可以双击 **RingForge.app**（macOS），或运行 **RingForge.command**。Windows 安装后双击 **RingForge.bat**，使用 pythonw 启动独立窗口。单独运行 `ringforge` 也会默认打开客户端。
+## 从一个设计到一组结果
 
-`RingForge.app` 是当前源码工作区的启动器，依赖同目录 `.venv`，不是已经签名的独立分发包。重建启动器：`python scripts/create_macos_launcher.py`。Windows 启动器不要求浏览器或 Node.js。
+1. **设置参数。** 选择几何、线宽分布及扫描波段，预览结构。FDTD 连接后会从模板读取材料、BOX 等工艺信息。
+2. **加入队列。** 将当前设计或六组示例加入仿真队列。每个任务保留入队时的参数，后续编辑不会改变它。
+3. **连接并运行。** 指定 Ansys API 目录、基准工程和对象名称，完成预检后点击开始。软件自动打开并复用自己的可见 FDTD 会话。
+4. **比较与导出。** 在数据分析页查看返回光谱，比较谐振和 FSR，导出需要的图表与数据。
 
-## 命令行
+![六组微环设计已加入 RingForge 仿真队列](docs/images/ringforge-queue.png)
 
-```bash
-ringforge doctor
-ringforge init /tmp/ring.yaml
-ringforge validate /tmp/ring.yaml
-ringforge geometry /tmp/ring.yaml --output /tmp/ring.svg
-ringforge geometry /tmp/ring.yaml --output /tmp/ring.json
-ringforge benchmarks --output artifacts/cband_pilot_3x2
-ringforge datasets --workspace .
-ringforge analyze --workspace . --dataset DATASET_ID --output /tmp/ring-analysis
-```
+*图中六项任务均为待运行状态，尚未连接求解器。*
 
-`init` 不覆盖现有配置。使用虚拟环境内的 `ringforge` 或先激活环境。
+模板只需适配一次，之后每组设计的几何、光源、监视器和仿真区域由软件更新。原始模板保留不变，结果写入各自的任务目录。具体对象约定和首次接入步骤见 [FDTD 自动仿真说明](src/ringforge/guide/fdtd_queue.md)。
 
-## Python API
+## 脚本与批量处理
+
+桌面界面之外，也可以在 Python 脚本中使用同一套几何函数：
 
 ```python
-from ringforge.config import default_config
+from ringforge.benchmarks import pilot_config
 from ringforge.geometry import generate_geometry
-from ringforge.plotting import render_geometry
 
-project = default_config()
+project = pilot_config("D06")
 geometry = generate_geometry(project.geometry)
-assert geometry["coordinate_unit"] == "m"
-svg = render_geometry(geometry, project, fmt="svg")
+# geometry 中的坐标单位为米。
 ```
 
-## 文档与工程结构
-
-- [快速入门](src/ringforge/guide/quickstart.md)
-- [六组 C 波段基准、线宽规则与 42 工况导出](src/ringforge/guide/benchmarks.md)
-- [一次性模板适配与 FDTD 自动排队运行](src/ringforge/guide/fdtd_queue.md)
-- [输入输出、几何公式及 Windows 接入](src/ringforge/guide/interfaces.md)
-- [架构、版本边界与扩展方法](src/ringforge/guide/architecture.md)
-- [产品需求 PRD](docs/PRD.md)、[技术需求与验收 SRS / RTM](docs/SRS.md)、[架构决策 SDD](docs/SDD.md)
-- [本地验收记录](docs/VALIDATION.md)
-- [上传到 GitHub](docs/GITHUB_SETUP.md)
-- [任意位置线宽及 CSV 批量导入协议设计](docs/GEOMETRY_IMPORT_V2.md)（2.0 草案；与已实现的六组基准接口不同）
-- [批量输入包示例](examples/design_batch_v2/README.md)
-- [Windows 建模脚本](examples/windows_geometry.py)
-
-```text
-src/ringforge/     正式软件、内置默认配置、界面和接口文档
-tests/            几何、参数、分析、存储、原生桌面和可选 API 测试
-examples/         Windows 工作站接入示例
-docs/             PRD、SRS、架构与验收说明
-.ringforge/       运行时配置、SQLite 设计记录、导入数据（不提交）
-```
-
-已有 `1118原始数据/`、`1130Cband标准微环/`、`analysis/`、`reports/` 保持原位，软件读取已有处理表，不运行或修改旧脚本。旧脚本仍可单独使用；新工作台不依赖它们的副作用。
-
-## 验证与后续
+批量导出六组基准及其 42 个几何工况：
 
 ```bash
-python -m pytest
-ruff check src tests examples scripts
-ruff format --check src tests examples scripts
-python -m build --no-isolation
+ringforge benchmarks --output artifacts/benchmarks
 ```
 
-下一阶段：用实际 `.fsp` 在 Windows 验收连接与模板映射，完成直波导校准、模式和网格 / 时间收敛，再执行六组物理基准及后续扰动实验。本项目采用 [MIT 许可证](LICENSE)；仓库没有包含 PDK 或商业求解器。
+命令行示例需先激活安装环境，或使用 `.venv` 内的 `ringforge`。更多输入输出约定见[接口文档](src/ringforge/guide/interfaces.md)。
 
-开发者需要 HTTP 数据接口时可额外安装 `.[api]`，手动运行 `ringforge api`。该可选服务只返回数据，没有网页操作界面；桌面客户端不依赖它。
+## 接下来
+
+当前的重点是完成真实 FDTD 工作站与标准器件验证。随后逐步加入任意位置的线宽控制、通用批量设计导入和更完整的工艺容差研究。性能预测、逆向设计和 GDSII 导出也在规划中。
+
+## 文档
+
+- [快速入门](src/ringforge/guide/quickstart.md)
+- [六种基准设计与制造扰动](src/ringforge/guide/benchmarks.md)
+- [FDTD 模板与自动仿真](src/ringforge/guide/fdtd_queue.md)
+- [Python 接口、数据格式与导出](src/ringforge/guide/interfaces.md)
+- [批量设计导入方案（草案）](docs/GEOMETRY_IMPORT_V2.md)
+- [软件架构](src/ringforge/guide/architecture.md) · [开发与验证记录](docs/VALIDATION.md) · [更新日志](CHANGELOG.md)
+
+## 参与开发
+
+欢迎通过 [Issues](https://github.com/zhouxing111/ringforge/issues) 反馈问题、讨论需要的功能，也欢迎提交改进。复现问题时，附上版本、操作步骤和可以分享的最小示例，会更方便定位。
+
+开发环境与检查方式见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 许可证
+
+RingForge 使用 [MIT 许可证](LICENSE)。Lumerical 和代工厂 PDK 需单独获取；本仓库不附带商业求解器或 PDK。

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ringforge-local"
 version = "0.3.1"
-description = "Local-first microring geometry and FDTD research infrastructure"
+description = "Microring resonator design, FDTD automation, and spectrum analysis. 微环谐振器参数化设计、FDTD 自动仿真与光谱分析。"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
