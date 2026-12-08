@@ -2,6 +2,7 @@
 
 import json
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QProcess, Signal
 from PySide6.QtWidgets import (
@@ -39,6 +40,7 @@ STATUS = {
 class QueuePage(QWidget):
     datasets_changed = Signal()
     connection_changed = Signal(bool)
+    template_process = Signal(dict)
 
     def __init__(self, workspace, config_getter):
         super().__init__()
@@ -203,14 +205,31 @@ class QueuePage(QWidget):
                     "请将客户端安装到 FDTD 所在的 Windows 工作站；当前没有 Windows 远程桥接"
                 )
             settings = self.settings_value()
+            if getattr(sys, "frozen", False) and (
+                Path(settings.python_executable).name.lower() == "ringforge.exe"
+            ):
+                # A saved path may point at an older packaged build; host the
+                # worker with the app that is actually running.
+                settings.python_executable = sys.executable
             settings.check()
             self.store.save_settings(settings)
             self.busy = True
             self.buffer = b""
+            worker_args = [
+                "-u",
+                "-m",
+                "ringforge.solver_worker",
+                "--workspace",
+                str(self.store.workspace),
+            ]
+            if (
+                getattr(sys, "frozen", False)
+                and Path(settings.python_executable).resolve() == Path(sys.executable).resolve()
+            ):
+                # The packaged app can host the solver worker itself.
+                worker_args = ["--ringforge-worker", "--workspace", str(self.store.workspace)]
             self.process.setProgram(settings.python_executable)
-            self.process.setArguments(
-                ["-u", "-m", "ringforge.solver_worker", "--workspace", str(self.store.workspace)]
-            )
+            self.process.setArguments(worker_args)
             self.process.setWorkingDirectory(str(self.store.workspace))
             self.process.start()
             self.state_label.setText("正在启动工作进程并连接 FDTD…")
@@ -230,6 +249,7 @@ class QueuePage(QWidget):
         elif event == "connected":
             self.connected, self.busy = True, False
             self.connection_changed.emit(True)
+            self.template_process.emit(data.get("process") or {})
             self.state_label.setText(
                 "已连接 · " + data["version"] + " · 模板 " + data["template_sha256"][:12]
             )

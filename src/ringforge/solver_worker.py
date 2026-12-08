@@ -96,10 +96,14 @@ class TemplateRunner:
             self.session.switchtolayout()
             self.session.groupscope("::model")
             self.check_objects()
+            self.template_process = self.read_template_process()
             self.version = str(self.session.version())
             preview = store.state / "preflight" / uuid.uuid4().hex
             preview.mkdir(parents=True)
-            self.prepare(ProjectConfig.model_validate(settings.preview_project), preview)
+            self.prepare(
+                self.resolve_project(ProjectConfig.model_validate(settings.preview_project)),
+                preview,
+            )
         except Exception:
             self.close()
             raise
@@ -126,18 +130,65 @@ class TemplateRunner:
             if int(self.session.getnamednumber(name)) != 1:
                 raise ValueError(f"模板需要唯一对象：{name}；请按接入文档配置名称或路径")
 
+    def read_template_process(self):
+        """Read fixed process inputs from the template; users must not edit them."""
+        s, api = self.settings, self.session
+        reference = s.process_reference or {}
+        derived = {}
+        try:
+            z_min = float(api.getnamed(s.box_name, "z min"))
+            derived["box_thickness_nm"] = round(-z_min * 1e9, 6)
+        except Exception:
+            derived["box_thickness_nm"] = reference.get("box_thickness_nm")
+        if not derived["box_thickness_nm"] or derived["box_thickness_nm"] <= 0:
+            raise ValueError("无法从模板 BOX 读取厚度；BOX 必须位于 z=−厚度 至 z=0")
+        try:
+            derived["upper_cladding"] = str(api.getnamed(s.cladding_name, "material"))
+        except Exception:
+            try:
+                derived["upper_cladding"] = str(api.getnamed(s.solver_name, "background material"))
+            except Exception:
+                derived["upper_cladding"] = reference.get("upper_cladding")
+        if not derived["upper_cladding"]:
+            raise ValueError("无法从模板读取上包层材料；请检查 cladding 对象或 FDTD 背景材料")
+        materials = []
+        try:
+            api.groupscope("::model::" + s.geometry_group)
+            for name in ("Slab", "ring", "BusUpper", "BusLower"):
+                try:
+                    material = str(api.getnamed(name, "material"))
+                except Exception:
+                    continue
+                if material and material not in materials:
+                    materials.append(material)
+        except Exception:
+            pass
+        finally:
+            api.groupscope("::model")
+        if len(materials) > 1:
+            raise ValueError("模板几何组内存在多种芯层材料：" + "、".join(materials))
+        derived["core_material"] = materials[0] if materials else reference.get("core_material")
+        if not derived["core_material"]:
+            raise ValueError(
+                "无法从模板几何组读取芯层材料；请保留 Slab / ring / BusUpper / BusLower 对象"
+            )
+        derived["sidewall_angle_deg"] = 90.0
+        return derived
+
+    def resolve_project(self, project: ProjectConfig) -> ProjectConfig:
+        """Apply template-owned process values so job configs cannot override them."""
+        data = project.input_dict()
+        data["process"].update(self.template_process)
+        return ProjectConfig.model_validate(data)
+
     def prepare(self, project: ProjectConfig, folder: Path):
         s, api = self.settings, self.session
-        reference = s.process_reference
-        for key in (
-            "box_thickness_nm",
-            "upper_cladding",
-            "core_material",
-            "sidewall_angle_deg",
-            "waveguide_type",
-        ):
-            if project.input_dict()["process"][key] != reference[key]:
-                raise ValueError(f"任务的 {key} 与连接时确认的模板工艺不同，请更换模板或工艺配置")
+        project = self.resolve_project(project)
+        reference = s.process_reference or {}
+        if project.process.waveguide_type != reference.get("waveguide_type"):
+            raise ValueError(
+                "任务的 waveguide_type 与连接时确认的模板工艺不同，请更换模板或重新连接"
+            )
         bundle = geometry_bundle(project)
         effective = ProjectConfig.model_validate(bundle["effective_config"])
         g, p = bundle["geometry"], effective.process
@@ -389,6 +440,7 @@ def serve(workspace: Path, incoming, emit, factory=None):
                             "connected",
                             version=runner.version,
                             template_sha256=runner.template_hash,
+                            process=runner.template_process,
                         )
                     elif command["command"] == "run":
                         if runner is None:
@@ -410,12 +462,23 @@ def serve(workspace: Path, incoming, emit, factory=None):
                 runner.close()
 
 
+def ensure_worker_streams():
+    """Windowed packaged builds may start without Python-level standard streams."""
+    if sys.stdin is None:
+        sys.stdin = os.fdopen(os.dup(0), "r", encoding="utf-8")
+    else:
+        sys.stdin.reconfigure(encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = os.fdopen(os.dup(1), "w", encoding="utf-8", line_buffering=True)
+    else:
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True)
     args = parser.parse_args()
-    sys.stdin.reconfigure(encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    ensure_worker_streams()
 
     def emit(event, **data):
         print(PREFIX + json.dumps({"event": event, **data}, ensure_ascii=False), flush=True)

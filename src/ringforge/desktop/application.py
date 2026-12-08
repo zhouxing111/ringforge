@@ -142,6 +142,7 @@ class MainWindow(QMainWindow):
         self.docs_page = DocsPage()
         self.queue_page = QueuePage(self.session.store.root, lambda: self.session.validated())
         self.queue_page.datasets_changed.connect(self.refresh_datasets)
+        self.queue_page.template_process.connect(self.apply_template_process)
         self.queue_page.connection_changed.connect(
             lambda connected: self.geometry_page.solver_label.setText(
                 "Lumerical FDTD\nWindows 工作站 · " + ("已连接" if connected else "未连接")
@@ -243,6 +244,21 @@ class MainWindow(QMainWindow):
             self.queue_page.confirmed.setChecked(False)
         self.update_title()
         self.process_page.update_derived(self.session.config)
+        self.schedule_geometry()
+
+    @Slot(dict)
+    def apply_template_process(self, values):
+        """Adopt template-owned process values without marking the form dirty."""
+        if not values:
+            return
+        was_dirty = self.session.dirty
+        for key in ("box_thickness_nm", "sidewall_angle_deg", "upper_cladding", "core_material"):
+            if values.get(key) is not None:
+                self.session.change("process", key, values[key])
+        self.session.dirty = was_dirty
+        self.process_page.show_template_process(values)
+        self.process_page.update_derived(self.session.config)
+        self.update_title()
         self.schedule_geometry()
 
     def change_shape(self, shape):
@@ -619,7 +635,7 @@ def configure_application(app):
     app.setOrganizationName("RingForge")
     app.setWindowIcon(QIcon(str(files("ringforge").joinpath("desktop/assets/icon.svg"))))
     app.setStyle("Fusion")
-    app.setFont(QFont("PingFang SC" if sys.platform == "darwin" else "Segoe UI", 10))
+    app.setFont(QFont("Arial", 11))
     palette = QPalette()
     for role, color in {
         QPalette.ColorRole.Window: "#f4f7f9",

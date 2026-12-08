@@ -62,6 +62,24 @@ def test_native_initial_window_and_zoom(native_window):
     assert canvas.fitted
 
 
+def test_template_process_values_are_read_only(native_window):
+    window = native_window
+    values = {
+        "box_thickness_nm": 2000.0,
+        "sidewall_angle_deg": 90.0,
+        "upper_cladding": "SiO2 (Glass) - Palik",
+        "core_material": "Si (Silicon) - Palik",
+    }
+    assert not window.session.dirty
+    window.queue_page.template_process.emit(values)
+    for key, expected in values.items():
+        edit = window.process_page.editors[("process", key)]
+        assert edit.isReadOnly()
+        assert edit.text() == str(expected)
+    assert window.session.config["process"]["box_thickness_nm"] == 2000.0
+    assert not window.session.dirty
+
+
 def test_native_edit_keystrokes_and_derived_slab(native_window, qt_app):
     window = native_window
     window.navigation.setCurrentRow(1)

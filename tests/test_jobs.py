@@ -45,6 +45,8 @@ class RecordingFDTD:
             return {"z min": -2e-6, "z max": 0}[prop]
         if name == "cladding":
             return {"z min": 0, "z max": 3e-6, "material": "TEST_SIO2"}[prop]
+        if name in ("Slab", "ring", "BusUpper", "BusLower") and prop == "material":
+            return "TEST_SI"
         raise AssertionError((name, prop))
 
     def select(self, name):
@@ -232,7 +234,8 @@ def test_failure_preserves_history_and_stops_following_jobs(station, failure):
         runner.template.write_bytes(b"tampered")
     else:
         data = config.input_dict()
-        data["process"]["box_thickness_nm"] = 3000
+        data["process"]["waveguide_type"] = "strip"
+        data["process"]["etch_depth_nm"] = 220
         config = ProjectConfig.model_validate(data)
     first, second = [store.enqueue(config, name) for name in ("bad", "later")]
     run_batch(store, runner, [first, second], lambda *args, **kwargs: None)
@@ -242,6 +245,33 @@ def test_failure_preserves_history_and_stops_following_jobs(station, failure):
     if failure == "wrong_sign":
         assert (Path(store.get(first)["output_dir"]) / "raw_power.npz").is_file()
         assert not (Path(store.get(first)["output_dir"]) / "spectrum.csv").exists()
+
+
+def test_template_process_values_override_job_config(station):
+    store, settings, config = station
+    data = config.input_dict()
+    data["process"].update(
+        core_material="WRONG_CORE",
+        upper_cladding="WRONG_CLAD",
+        box_thickness_nm=1234,
+        sidewall_angle_deg=80,
+    )
+    wrong = ProjectConfig.model_validate(data)
+    api = RecordingFDTD()
+    runner = TemplateRunner(settings, store, lambda **kwargs: api)
+    try:
+        identifier = store.enqueue(wrong, "template-owned")
+        run_batch(store, runner, [identifier], lambda *args, **kwargs: None)
+        assert store.get(identifier)["status"] == "succeeded"
+        saved = json.loads(
+            (Path(store.get(identifier)["output_dir"]) / "config.json").read_text(encoding="utf-8")
+        )
+        assert saved["process"]["core_material"] == "TEST_SI"
+        assert saved["process"]["upper_cladding"] == "TEST_SIO2"
+        assert saved["process"]["box_thickness_nm"] == 2000.0
+        assert saved["process"]["sidewall_angle_deg"] == 90.0
+    finally:
+        runner.close()
 
 
 def test_worker_protocol_connect_run_and_close_uses_one_session(station):

@@ -1,6 +1,6 @@
 # RingForge · 微环研究基础设施
 
-一个采用 **PySide6 / Qt 原生桌面界面**的 Python 科学计算工具，提供微环参数配置、模块化几何生成与校验、光谱分析和文件导出。当前版本 **0.3.0 Desktop / Phase 0**。
+一个采用 **PySide6 / Qt 原生桌面界面**的 Python 科学计算工具，提供微环参数配置、模块化几何生成与校验、光谱分析和文件导出。当前版本 **0.3.1 Desktop / Phase 0**。
 
 ## 现在可以使用
 
@@ -17,6 +17,10 @@
 - **FDTD 仿真队列**：在 Windows 同机工作站连接经过一次性适配的 `.fsp` 模板；预检、冻结任务、串行运行、停止调度、失败记录、独立结果导出和统一分析。工作进程与 Qt 客户端分离，采用可见的专属 FDTD 会话。
 
 **真实工作站与模板兼容性尚未验收。** 队列接口已实现并通过录制式 API 测试；真实执行需要 Windows 上有效的 lumapi、许可证与已适配模板。运行成功不等于通过模式、归一化与收敛验证；采样 Q 不是已收敛的 Loaded Q，几何检查不是代工厂 DRC。
+
+## Windows 单文件版
+
+从 [Releases](https://github.com/zhouxing111/ringforge/releases) 下载 `RingForge.exe`，双击即可运行，无需安装 Python。FDTD 队列可直接使用本程序作为工作进程，只需指定 Ansys `api\python` 目录和已适配的 `.fsp` 模板；首次运行会在「文档\RingForge」创建工作区。
 
 ## 启动
 
@@ -102,6 +106,6 @@ ruff format --check src tests examples scripts
 python -m build --no-isolation
 ```
 
-下一阶段：用实际 `.fsp` 在 Windows 验收连接与模板映射，完成直波导校准、模式和网格 / 时间收敛，再执行六组物理基准及后续扰动实验。当前开源许可证尚未选定，仓库没有包含 PDK 或商业求解器。
+下一阶段：用实际 `.fsp` 在 Windows 验收连接与模板映射，完成直波导校准、模式和网格 / 时间收敛，再执行六组物理基准及后续扰动实验。本项目采用 [MIT 许可证](LICENSE)；仓库没有包含 PDK 或商业求解器。
 
 开发者需要 HTTP 数据接口时可额外安装 `.[api]`，手动运行 `ringforge api`。该可选服务只返回数据，没有网页操作界面；桌面客户端不依赖它。

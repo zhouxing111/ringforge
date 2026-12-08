@@ -61,15 +61,9 @@ class StationSettings(Model):
         if self.preview_project is None:
             raise ValueError("缺少连接预检的当前设计快照")
         ProjectConfig.model_validate(self.preview_project)
-        process = ProcessConfig.model_validate(self.process_reference)
-        if (
-            any(
-                getattr(process, key) in (None, "")
-                for key in ("box_thickness_nm", "upper_cladding", "core_material")
-            )
-            or process.sidewall_angle_deg != 90
-        ):
-            raise ValueError("请先在工艺页补齐 BOX、包层、芯层材料，并确认 90° 侧壁")
+        # BOX, cladding and material names are read from the template at connect
+        # time; they are intentionally not required from the user.
+        ProcessConfig.model_validate(self.process_reference)
         names = [
             self.solver_name,
             self.source_name,

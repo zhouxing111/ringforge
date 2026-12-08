@@ -226,9 +226,16 @@ class GeometryPage(EditorPage):
 
 class ProcessPage(EditorPage):
     restore_requested = Signal()
+    template_fields = (
+        "box_thickness_nm",
+        "sidewall_angle_deg",
+        "upper_cladding",
+        "core_material",
+    )
 
     def __init__(self, config):
         super().__init__()
+        self.template_values = {}
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -253,16 +260,22 @@ class ProcessPage(EditorPage):
         for key, title, unit in (
             ("silicon_thickness_nm", "顶硅厚度", "nm"),
             ("etch_depth_nm", "刻蚀深度", "nm"),
-            ("box_thickness_nm", "BOX 厚度", "nm"),
-            ("sidewall_angle_deg", "侧壁角（90° 为垂直）", "°"),
+            ("box_thickness_nm", "BOX 厚度（模板读取）", "nm"),
+            ("sidewall_angle_deg", "侧壁角（模板读取）", "°"),
         ):
-            self.add_field(process, "process", key, title, config["process"][key], unit)
+            edit = self.add_field(process, "process", key, title, config["process"][key], unit)
+            if key in self.template_fields:
+                self._lock_template_field(edit)
         self.slab = label("", "statValue")
         self.slab.setObjectName("derived_slab")
         process.addWidget(self.slab)
-        for key, title in (("upper_cladding", "上包层材料"), ("core_material", "芯层材料库名称")):
-            self.add_field(process, "process", key, title, config["process"][key], text=True)
-        process.addWidget(label("未知项请留空。材料名称应与 Windows 工作站材料库一致。", "muted"))
+        for key, title in (
+            ("upper_cladding", "上包层材料（模板读取）"),
+            ("core_material", "芯层材料库名称（模板读取）"),
+        ):
+            edit = self.add_field(process, "process", key, title, config["process"][key], text=True)
+            self._lock_template_field(edit)
+        process.addWidget(label("BOX、侧壁角与材料名称由基准模板自动读取，不可在此修改。", "muted"))
         process.addWidget(button("恢复初始默认值", self.restore_requested.emit))
         process.addStretch()
         self.add_field(optical, "optical", "band", "波段名称", config["optical"]["band"], text=True)
@@ -315,8 +328,41 @@ class ProcessPage(EditorPage):
         layout.addWidget(splitter)
         self.load(config)
 
+    def _lock_template_field(self, edit):
+        edit.setReadOnly(True)
+        edit.setPlaceholderText("连接 FDTD 后从模板读取")
+        edit.setToolTip("由基准模板自动读取，不允许在此修改")
+
+    def show_template_process(self, values):
+        self.template_values = dict(values)
+        for key in self.template_fields:
+            edit = self.editors.get(("process", key))
+            if edit is None or key not in values:
+                continue
+            with QSignalBlocker(edit):
+                value = values[key]
+                edit.setText("" if value is None else str(value))
+        self.readiness.setText(self._template_readiness_text())
+
+    def _template_readiness_text(self):
+        if self.template_values:
+            values = self.template_values
+            return (
+                f"模板固定项：BOX {values.get('box_thickness_nm', '—')} nm · "
+                f"侧壁 {values.get('sidewall_angle_deg', '—')}° · "
+                f"{values.get('core_material', '—')} / {values.get('upper_cladding', '—')}"
+            )
+        return "BOX、侧壁角与材料名称由基准模板自动读取，连接 FDTD 后显示。"
+
     def load(self, config):
         super().load(config)
+        if self.template_values:
+            for key in self.template_fields:
+                edit = self.editors.get(("process", key))
+                if edit is not None and key in self.template_values:
+                    with QSignalBlocker(edit):
+                        value = self.template_values[key]
+                        edit.setText("" if value is None else str(value))
         with QSignalBlocker(self.waveguide):
             self.waveguide.setCurrentIndex(
                 self.waveguide.findData(config["process"]["waveguide_type"])
@@ -332,21 +378,7 @@ class ProcessPage(EditorPage):
             self.slab.setText(f"Slab  {value:g} nm")
         except (ValueError, TypeError):
             self.slab.setText("Slab  —")
-        missing = [
-            title
-            for key, title in (
-                ("box_thickness_nm", "BOX"),
-                ("upper_cladding", "上包层"),
-                ("sidewall_angle_deg", "侧壁角"),
-                ("core_material", "芯层材料"),
-            )
-            if p[key] in (None, "")
-        ]
-        self.readiness.setText(
-            "待确认：" + "、".join(missing)
-            if missing
-            else "工艺字段已补齐；仍需在 Windows 工作站验证材料与仿真模板。"
-        )
+        self.readiness.setText(self._template_readiness_text())
 
 
 class AnalysisPage(QWidget):

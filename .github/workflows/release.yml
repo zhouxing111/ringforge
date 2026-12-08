@@ -1,0 +1,37 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      GIT_DEFAULT_HASH: sha256
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" pyinstaller
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Render Windows icon
+        run: python packaging/make_icon.py
+      - name: Build single-file exe
+        run: python -m PyInstaller --noconfirm --clean --distpath dist/release --workpath build/release packaging/RingForge-onefile.spec
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/release/RingForge.exe --generate-notes --title $env:GITHUB_REF_NAME

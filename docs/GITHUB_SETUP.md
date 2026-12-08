@@ -1,6 +1,6 @@
 # 将 RingForge 上传到 GitHub
 
-项目仓库为 [zhouxing111/ringforge](https://github.com/zhouxing111/ringforge)，使用 Private 可见性。软件代码与研究数据共存，上传时保留 .gitignore 中对研究目录和运行数据的排除规则。公开许可证尚未确定。
+项目仓库为 [zhouxing111/ringforge](https://github.com/zhouxing111/ringforge)，采用 Public 可见性与 [MIT 许可证](../LICENSE)。软件代码与研究数据共存，上传时保留 .gitignore 中对研究目录和运行数据的排除规则。
 
 ## 在新电脑获取和更新
 
@@ -32,13 +32,13 @@ git init -b main
 3. 在 GitHub Desktop 中选择 File → Add Local Repository，选择 MRRdesign 目录。
 4. 查看 Changes 文件列表。应包含 src、tests、docs、examples、scripts、.github、README、pyproject、启动脚本等；不应包含原始研究数据、reports、analysis、.venv、.ringforge、artifacts、dist 或 RingForge.app。
 5. 输入提交说明，例如 feat: initial RingForge desktop workspace，点击 Commit to main。
-6. 点击 Publish repository，仓库名填写 ringforge，保持 Keep this code private 勾选，再点击 Publish Repository。
+6. 点击 Publish repository，仓库名填写 ringforge，取消 Keep this code private（公开发布；开发期也可先私有，发布时再修改可见性），再点击 Publish Repository。
 
 之后修改代码，用 Changes 检查差异 → Commit to main → Push origin 上传更新。需要多人协作时再使用功能分支与 Pull Request。
 
 ## 也可以使用 Git 命令行
 
-先在 GitHub 新建空的 Private 仓库，不初始化 README、.gitignore 或 License。将下面的 YOUR_NAME 替换为实际 GitHub 用户名；运行前应已配置 GitHub 命令行认证。
+先在 GitHub 新建空的仓库（公开发布请选 Public），不初始化 README、.gitignore 或 License。将下面的 YOUR_NAME 替换为实际 GitHub 用户名；运行前应已配置 GitHub 命令行认证。
 
 ```bash
 cd '/Users/hang/Document/[a]在研/MRRdesign'
@@ -49,6 +49,17 @@ git commit -m "feat: initial RingForge desktop workspace"
 git remote add origin https://github.com/YOUR_NAME/YOUR_NEW_REPO.git
 git push -u origin main
 ```
+
+## 发布新版本
+
+修改 `pyproject.toml`、`src/ringforge/__init__.py` 和 `packaging/version_info.txt` 中的版本号，提交并推送标签：
+
+```bash
+git tag -a v0.3.1 -m "RingForge v0.3.1"
+git push origin main --tags
+```
+
+推送 `v*` 标签会触发 `.github/workflows/release.yml`，在 Windows 上构建单文件 `RingForge.exe` 并自动创建 GitHub Release。
 
 如果 Git 提示缺少提交身份，可仅为本仓库配置自己的名称与邮箱，再重试 commit：
 
