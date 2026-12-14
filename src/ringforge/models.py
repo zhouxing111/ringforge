@@ -1,5 +1,6 @@
 """Versioned, unit-explicit contracts shared by the CLI, HTTP API and adapters."""
 
+import math
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
@@ -116,14 +117,76 @@ class VariationConfig(Model):
     gap_bias_nm: float = Field(default=0, ge=-200, le=200)
 
 
+FACTOR_KEYS = ("radius", "gap", "width", "etch")
+FactorKey = Literal["radius", "gap", "width", "etch"]
+
+
+class OrthogonalTrace(Model):
+    design: Literal["L25_5_4_centered_v1"] = "L25_5_4_centered_v1"
+    batch_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    design_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,60}$")
+    row: int = Field(ge=1, le=25)
+    execution_order: int = Field(ge=1)
+    baseline_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    nominal_nm: dict[FactorKey, float]
+    nominal_bus_width_nm: float
+    offsets_nm: dict[FactorKey, float]
+    levels_nm: dict[FactorKey, tuple[float, float, float, float, float]]
+    level_indices: dict[FactorKey, int]
+    width_scope: Literal["ring_only", "ring_and_bus"] = "ring_only"
+    random_seed: int | None = Field(default=None, ge=0, le=4294967295)
+    nominal_first: bool = True
+
+    @model_validator(mode="after")
+    def consistent_design(self):
+        for values in (self.nominal_nm, self.offsets_nm, self.levels_nm, self.level_indices):
+            if set(values) != set(FACTOR_KEYS):
+                raise ValueError("正交记录必须包含 radius、gap、width、etch 四个因素")
+        i, j = divmod(self.row - 1, 5)
+        expected = (i, j, (i + j - 2) % 5, (2 * i + j - 4) % 5)
+        for key, index in zip(FACTOR_KEYS, expected):
+            levels = self.levels_nm[key]
+            if levels[2] != 0 or any(a >= b for a, b in zip(levels, levels[1:])):
+                raise ValueError("五个偏差水平必须递增，第三水平必须是 0 nm")
+            if self.level_indices[key] != index or self.offsets_nm[key] != levels[index]:
+                raise ValueError("正交行号、水平编号与偏差值不一致")
+        return self
+
+
 class ProjectConfig(Model):
     schema_version: Literal["1.0"] = "1.0"
     source_reference: str | None = Field(default=None, max_length=200)
+    experiment: OrthogonalTrace | None = None
     process: ProcessConfig
     optical: OpticalConfig
     geometry: GeometryConfig = Field(default_factory=GeometryConfig)
     simulation: SimulationConfig = Field(default_factory=SimulationConfig)
     variation: VariationConfig = Field(default_factory=VariationConfig)
+
+    @model_validator(mode="after")
+    def orthogonal_parameters_match_trace(self):
+        trace = self.experiment
+        if trace is None:
+            return self
+        if any(self.variation.model_dump().values()):
+            raise ValueError("正交工况不能叠加旧制造扰动；请生成新的工况或解除正交关联")
+        actual = {
+            "radius": self.geometry.radius_um * 1000,
+            "gap": self.geometry.gap_nm,
+            "width": self.geometry.width_nm,
+            "etch": self.process.etch_depth_nm,
+        }
+        for key, value in actual.items():
+            if not math.isclose(
+                value, trace.nominal_nm[key] + trace.offsets_nm[key], rel_tol=1e-12, abs_tol=1e-9
+            ):
+                raise ValueError(f"{key} 实际值与正交记录不一致；编辑派生设计前请解除正交关联")
+        bus = trace.nominal_bus_width_nm + (
+            trace.offsets_nm["width"] if trace.width_scope == "ring_and_bus" else 0
+        )
+        if not math.isclose(self.geometry.bus_width_nm, bus, rel_tol=1e-12, abs_tol=1e-9):
+            raise ValueError("总线宽度与正交线宽作用范围不一致")
+        return self
 
     def input_dict(self) -> dict:
         """Computed fields are output-only and must never re-enter configuration."""

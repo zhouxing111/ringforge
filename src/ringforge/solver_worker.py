@@ -403,6 +403,9 @@ def run_batch(store: JobStore, runner: TemplateRunner, identifiers: list[str], e
                             "physical_validation": "unverified",
                             "normalization": "monitor T; source-normalized, not de-embedded",
                             "convergence_validated": False,
+                            "experiment": config.experiment.model_dump()
+                            if config.experiment
+                            else None,
                         },
                         ensure_ascii=False,
                         indent=2,

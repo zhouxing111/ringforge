@@ -589,6 +589,7 @@ class DocsPage(QWidget):
         for key, title in (
             ("quickstart", "快速入门"),
             ("benchmarks", "C 波段基准库"),
+            ("orthogonal", "L25 正交工况"),
             ("fdtd_queue", "FDTD 自动排队接入"),
             ("interfaces", "输入输出与 Windows 接入"),
             ("architecture", "架构与版本范围"),

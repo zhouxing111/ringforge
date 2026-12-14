@@ -4,7 +4,7 @@
 
 **微环谐振器设计、FDTD 自动仿真与光谱分析。**
 
-`v0.3.1` · 原生桌面应用 · Python 3.11+ · [MIT License](LICENSE)
+`v0.4.0` · 原生桌面应用 · Python 3.11+ · [MIT License](LICENSE)
 
 [下载 Windows 版](https://github.com/zhouxing111/ringforge/releases/latest) · [开始使用](#开始使用) · [FDTD 接入](src/ringforge/guide/fdtd_queue.md) · [文档](#文档)
 
@@ -38,6 +38,12 @@ FDTD 自动化目前面向 **Windows 本地工作站**。执行接口已实现�
 默认工作在 **C 波段，1530–1565 nm，参考中心波长 1550 nm，TE0 模式**，可按研究需要修改。结合六个制造扰动工况，可导出 **42 组几何案例**；导出几何不会自动运行这 42 组 FDTD。尺寸、线宽公式和工况说明见[基准设计文档](src/ringforge/guide/benchmarks.md)。
 
 ## 开始使用
+
+### L25 正交工况
+
+在仿真队列打开「L25 正交工况」，设置半径、耦合间隙、环线宽和刻蚀深度的名义值及误差水平。默认偏差为 **−5、−3、0、+3、+5 nm**，一个设计自动生成 **25 组**，六种基准形状可分别生成，共 **150 组**。
+
+先预览偏差和实际参数，再选择导出 CSV / JSON / 几何包，或一次加入仿真队列。25 组中已经包含全零名义工况。每个因素的误差可单独设置，线宽也可选择同步改变总线。步骤、单位和正交表定义见 [L25 使用说明](src/ringforge/guide/orthogonal.md)。
 
 ### Windows：下载后直接运行
 
@@ -111,6 +117,7 @@ ringforge benchmarks --output artifacts/benchmarks
 
 - [快速入门](src/ringforge/guide/quickstart.md)
 - [六种基准设计与制造扰动](src/ringforge/guide/benchmarks.md)
+- [L25 正交工况生成、预览与入队](src/ringforge/guide/orthogonal.md)
 - [FDTD 模板与自动仿真](src/ringforge/guide/fdtd_queue.md)
 - [Python 接口、数据格式与导出](src/ringforge/guide/interfaces.md)
 - [批量设计导入方案（草案）](docs/GEOMETRY_IMPORT_V2.md)

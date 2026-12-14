@@ -29,6 +29,7 @@ class DesktopSession:
 
     def change(self, section: str, key: str, value):
         if self.config[section][key] != value:
+            self.config["experiment"] = None
             self.config[section][key] = value
             self.dirty = True
 

@@ -142,6 +142,7 @@ class MainWindow(QMainWindow):
         self.docs_page = DocsPage()
         self.queue_page = QueuePage(self.session.store.root, lambda: self.session.validated())
         self.queue_page.datasets_changed.connect(self.refresh_datasets)
+        self.queue_page.jobs_added.connect(self.orthogonal_jobs_added)
         self.queue_page.template_process.connect(self.apply_template_process)
         self.queue_page.connection_changed.connect(
             lambda connected: self.geometry_page.solver_label.setText(
@@ -203,6 +204,7 @@ class MainWindow(QMainWindow):
         action(view, "适应绘图窗口", self.fit_current, "Ctrl+0")
         project = self.menuBar().addMenu("项目")
         action(project, "基准几何库 · C-band 3×2…", self.show_benchmarks, "Ctrl+B")
+        action(project, "L25 正交工况…", self.queue_page.show_orthogonal, "Ctrl+L")
         action(project, "设计快照…", self.show_snapshots)
         action(project, "刷新光谱目录", self.refresh_datasets)
         help_menu = self.menuBar().addMenu("帮助")
@@ -221,6 +223,10 @@ class MainWindow(QMainWindow):
         self.save_button.setVisible(index in (0, 1))
         self.save_button.setText("保存设计" if index == 0 else "保存配置")
         self.export_button.setVisible(index in (0, 1, 2))
+
+    def orthogonal_jobs_added(self, count):
+        self.navigation.setCurrentRow(4)
+        self.notify(f"已加入 {count} 个正交工况；连接 FDTD 后可开始排队运行。")
 
     def notify(self, message: str, error: bool = False):
         self.banner.setObjectName("bannerError" if error else "banner")
@@ -465,6 +471,7 @@ class MainWindow(QMainWindow):
 
     def restore_defaults(self):
         defaults = default_config().input_dict()
+        self.session.config["experiment"] = None
         for section in ("process", "optical", "simulation"):
             self.session.config[section] = defaults[section]
         self.session.dirty = True

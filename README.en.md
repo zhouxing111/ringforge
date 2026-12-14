@@ -4,7 +4,7 @@
 
 **Microring resonator design, FDTD automation, and optical spectrum analysis.**
 
-`v0.3.1` · Native desktop app · Python 3.11+ · [MIT License](LICENSE)
+`v0.4.0` · Native desktop app · Python 3.11+ · [MIT License](LICENSE)
 
 [Download for Windows](https://github.com/zhouxing111/ringforge/releases/latest) · [Get started](#get-started) · [FDTD setup](src/ringforge/guide/fdtd_queue.md) · [Documentation](#documentation)
 
@@ -38,6 +38,12 @@ All six have a centerline perimeter of approximately **50.2655 µm**. Uniform de
 The default optical settings are **C-band, 1530–1565 nm, a 1550 nm reference wavelength, and TE0**. These can be changed for your study. Six fabrication offsets, together with the nominal case, give **42 geometry cases**. Exporting them does not launch 42 FDTD simulations. See the [reference-design guide](src/ringforge/guide/benchmarks.md) for dimensions, width functions, and offsets.
 
 ## Get started
+
+### L25 orthogonal studies
+
+Open the L25 dialog from the simulation queue to set nominal radius, coupling gap, ring width, and etch depth, then choose five offsets for each factor. The defaults are **−5, −3, 0, +3, +5 nm**. Generate **25 cases per design**, or **150 cases** across the six reference shapes.
+
+Preview offsets alongside actual dimensions, then export CSV, JSON, and geometry files or add the whole batch to the queue. The all-zero nominal case is already included in the 25 runs. Levels can be edited per factor, and width offsets can optionally apply to both the ring and buses. See the [L25 guide](src/ringforge/guide/orthogonal.md) for units, ordering, and the array construction.
 
 ### Windows: download and run
 
@@ -115,6 +121,7 @@ The detailed guides below are currently in Chinese.
 
 - [Quick start](src/ringforge/guide/quickstart.md)
 - [Reference designs and fabrication offsets](src/ringforge/guide/benchmarks.md)
+- [L25 orthogonal cases, preview, and queueing](src/ringforge/guide/orthogonal.md)
 - [FDTD templates and automated runs](src/ringforge/guide/fdtd_queue.md)
 - [Python interfaces, data formats, and exports](src/ringforge/guide/interfaces.md)
 - [Batch-design import proposal](docs/GEOMETRY_IMPORT_V2.md)

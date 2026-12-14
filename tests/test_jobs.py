@@ -302,3 +302,26 @@ def test_missing_bindings_fail_before_connected(station):
     with pytest.raises(ValueError, match="drop"):
         TemplateRunner(settings, store, lambda **kwargs: api)
     assert api.closed and api.runs == 0
+
+
+def test_orthogonal_metadata_survives_template_resolution_and_result_export(station):
+    from ringforge.experiments import OrthogonalSpec, generate_orthogonal_batch
+
+    store, settings, config = station
+    case = generate_orthogonal_batch(
+        {"CURRENT": config}, OrthogonalSpec(nominal_first=False)
+    ).cases[0]
+    identifier = store.enqueue(case.config, case.label)
+    runner = TemplateRunner(settings, store, lambda **kwargs: RecordingFDTD())
+    try:
+        run_batch(store, runner, [identifier], lambda *args, **kwargs: None)
+        row = store.get(identifier)
+        assert row["status"] == "succeeded", row["error"]
+        folder = Path(row["output_dir"])
+        receipt = json.loads((folder / "receipt.json").read_text("utf-8"))
+        saved = ProjectConfig.model_validate_json((folder / "config.json").read_text("utf-8"))
+        assert receipt["experiment"]["row"] == 1
+        assert saved.experiment == case.config.experiment
+        assert saved.process.etch_depth_nm == case.config.process.etch_depth_nm
+    finally:
+        runner.close()

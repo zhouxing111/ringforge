@@ -121,12 +121,19 @@ class JobStore:
             db.close()
 
     def enqueue(self, config: ProjectConfig, label: str, retry_of=None) -> str:
-        geometry_bundle(config)
-        identifier = uuid.uuid4().hex
-        now = datetime.now(timezone.utc).isoformat()
-        with self.connect() as db:
-            db.execute(
-                "INSERT INTO jobs (id, label, status, config_json, config_hash, created_at, updated_at, retry_of, software_version) VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?)",
+        return self.enqueue_many([(config, label)], retry_of=retry_of)[0]
+
+    def enqueue_many(self, entries: list[tuple[ProjectConfig, str]], *, retry_of=None) -> list[str]:
+        """Validate every input before one transaction; preserve the preview order."""
+        if not entries or len(entries) > 1000:
+            raise ValueError("每次入队需要 1–1000 个任务")
+        records = []
+        for config, label in entries:
+            config = ProjectConfig.model_validate(config.input_dict())
+            geometry_bundle(config)
+            identifier = uuid.uuid4().hex
+            now = datetime.now(timezone.utc).isoformat()
+            records.append(
                 (
                     identifier,
                     label[:200],
@@ -136,13 +143,18 @@ class JobStore:
                     now,
                     retry_of,
                     __version__,
-                ),
+                )
             )
-        return identifier
+        with self.connect() as db:
+            db.executemany(
+                "INSERT INTO jobs (id, label, status, config_json, config_hash, created_at, updated_at, retry_of, software_version) VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?)",
+                records,
+            )
+        return [record[0] for record in records]
 
     def rows(self) -> list[dict]:
         with self.connect() as db:
-            return [dict(row) for row in db.execute("SELECT * FROM jobs ORDER BY created_at, id")]
+            return [dict(row) for row in db.execute("SELECT * FROM jobs ORDER BY rowid")]
 
     def get(self, identifier) -> dict:
         with self.connect() as db:

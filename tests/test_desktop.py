@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QTextBrowser
 from ringforge.analysis import AnalysisOptions
 from ringforge.desktop.application import MainWindow, configure_application
 from ringforge.desktop.dialogs import BenchmarkDialog, ImportDialog
+from ringforge.desktop.orthogonal_dialog import OrthogonalDialog
 from ringforge.desktop.session import DesktopSession
 from ringforge.plotting import PlotOptions
 
@@ -234,7 +235,7 @@ def test_desktop_import_has_no_web_dependency():
 
 def test_native_local_documentation_available(native_window):
     browsers = native_window.docs_page.findChildren(QTextBrowser)
-    assert len(browsers) == 5
+    assert len(browsers) == 6
     assert any("Windows" in browser.toPlainText() for browser in browsers)
     assert all(not browser.openExternalLinks() for browser in browsers)
 
@@ -327,3 +328,51 @@ def test_native_window_protects_active_solver_queue(native_window):
     assert not window.close()
     assert window.isVisible()
     window.queue_page.busy = False
+
+
+def test_native_l25_preview_edit_invalidation_and_export(native_window, tmp_path):
+    dialog = OrthogonalDialog(native_window.session.validated(), native_window.queue_page.store)
+    dialog.generate_preview()
+    assert dialog.preview.rowCount() == 25
+    assert "L25-13" in dialog.preview.item(0, 0).text()
+    assert dialog.batch.cases[0].config.geometry.radius_um == 8
+    assert dialog.enqueue_button.isEnabled()
+    dialog.factors.item(0, 1).setText("10")
+    assert dialog.batch is None and not dialog.enqueue_button.isEnabled()
+    dialog.generate_preview()
+    assert dialog.batch.cases[0].config.geometry.radius_um == 10
+    report = dialog.export_to(tmp_path / "l25")
+    assert report["case_count"] == 25
+    assert (tmp_path / "l25/conditions.csv").exists()
+    dialog.factors.item(1, 2).setText("0")
+    dialog.generate_preview()
+    assert dialog.batch is None and dialog.preview.rowCount() == 0
+    assert dialog.message.text()
+    assert not native_window.queue_page.store.rows()
+
+
+def test_native_l25_150_case_batch_is_enqueued_with_trace(native_window):
+    dialog = OrthogonalDialog(native_window.session.validated(), native_window.queue_page.store)
+    dialog.scope.setCurrentIndex(dialog.scope.findData("pilot"))
+    dialog.generate_preview()
+    assert dialog.preview.rowCount() == 150
+    dialog.enqueue()
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    rows = native_window.queue_page.store.rows()
+    assert len(rows) == 150 and len(dialog.created_job_ids) == 150
+    assert all(row["status"] == "pending" for row in rows)
+    assert [
+        json.loads(row["config_json"])["experiment"]["execution_order"] for row in rows
+    ] == list(range(1, 151))
+    assert all(json.loads(row["config_json"])["experiment"]["row"] == 13 for row in rows[:6])
+
+
+def test_editing_an_orthogonal_case_detaches_its_trace(native_window):
+    from ringforge.experiments import generate_orthogonal_batch
+
+    config = (
+        generate_orthogonal_batch({"CURRENT": native_window.session.validated()}).cases[0].config
+    )
+    native_window.session.config = config.input_dict()
+    native_window.session.change("geometry", "gap_nm", 190)
+    assert native_window.session.validated().experiment is None

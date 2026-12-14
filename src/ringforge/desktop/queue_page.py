@@ -8,6 +8,7 @@ from PySide6.QtCore import QProcess, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDialog,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -41,6 +42,7 @@ class QueuePage(QWidget):
     datasets_changed = Signal()
     connection_changed = Signal(bool)
     template_process = Signal(dict)
+    jobs_added = Signal(int)
 
     def __init__(self, workspace, config_getter):
         super().__init__()
@@ -135,6 +137,7 @@ class QueuePage(QWidget):
         second.addWidget(button("取消所选待运行项", self.cancel_selected))
         second.addWidget(button("重试所选失败项", self.retry_selected))
         body.addLayout(second)
+        body.addWidget(button("L25 正交工况 · 生成 / 预览 / 入队…", self.show_orthogonal))
         body.addWidget(button("终止本软件工作进程…", self.abort_worker))
         body.addWidget(
             label(
@@ -354,6 +357,20 @@ class QueuePage(QWidget):
             config = self.config_getter()
             self.store.enqueue(config, config.source_reference or "当前 " + config.geometry.shape)
             self.refresh()
+        except (ValueError, OSError) as exc:
+            self.report(exc)
+
+    def show_orthogonal(self):
+        from ringforge.desktop.orthogonal_dialog import OrthogonalDialog
+
+        try:
+            dialog = OrthogonalDialog(self.config_getter(), self.store, self)
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self.refresh()
+                self.report(
+                    f"已加入 {len(dialog.created_job_ids)} 个 L25 工况，点击开始后按预览顺序运行。"
+                )
+                self.jobs_added.emit(len(dialog.created_job_ids))
         except (ValueError, OSError) as exc:
             self.report(exc)
 

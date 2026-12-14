@@ -41,6 +41,11 @@ def main():
     sub.add_parser("doctor", help="检查本地环境，不启动求解器")
     benchmarks = sub.add_parser("benchmarks", help="列出或导出 C-band 3×2 几何基准，不运行求解器")
     benchmarks.add_argument("--output", type=Path, help="导出六个设计及 42 个几何工况到新的目录")
+    orthogonal = sub.add_parser("orthogonal", help="按四因素五水平 L25 生成 25 或 150 个独立工况")
+    orthogonal.add_argument("--config", type=Path, help="名义参数；省略时使用内置默认值")
+    orthogonal.add_argument("--spec", type=Path, help="误差水平、线宽作用范围与排序设置 JSON")
+    orthogonal.add_argument("--pilot", action="store_true", help="六组基准形状分别生成，共 150 组")
+    orthogonal.add_argument("--output", type=Path, required=True, help="新的导出目录，不覆盖结果")
     args = parser.parse_args()
     try:
         if args.command in (None, "desktop"):
@@ -123,6 +128,34 @@ def main():
                 )
             else:
                 print(json.dumps(pilot_manifest(), ensure_ascii=False, indent=2))
+        elif args.command == "orthogonal":
+            from ringforge.experiments import (
+                OrthogonalSpec,
+                export_orthogonal_batch,
+                generate_orthogonal_batch,
+                orthogonal_baselines,
+            )
+
+            nominal = load_config(args.config) if args.config else default_config()
+            spec = (
+                OrthogonalSpec.model_validate_json(args.spec.read_text("utf-8"))
+                if args.spec
+                else OrthogonalSpec()
+            )
+            batch = generate_orthogonal_batch(orthogonal_baselines(nominal, pilot=args.pilot), spec)
+            report = export_orthogonal_batch(batch, args.output)
+            print(
+                json.dumps(
+                    {
+                        "output": str(args.output.resolve()),
+                        "batch_id": batch.batch_id,
+                        "case_count": report["case_count"],
+                        "solver_executed": False,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
         elif args.command == "doctor":
             print(
                 json.dumps(

@@ -1,4 +1,4 @@
-# SRS 与需求追踪 · v0.3.0 Desktop
+# SRS 与需求追踪 · v0.4.0 Desktop
 
 | ID | 需求与验收 | 实现 | 自动验证 |
 | --- | --- | --- | --- |
@@ -23,6 +23,9 @@
 | FR-019 | 冻结任务输入和版本，串行执行，失败 / 中断可重试且保留历史 | jobs/solver_worker | test_jobs.py |
 | FR-020 | 专属可见 FDTD 会话，模板冻结、对象预检与自动几何 / 源 / 监视器更新 | solver_worker | 录制式 API 测试；真实 Windows 待验收 |
 | FR-021 | 原生连接、入队、开始、当前项完成后停止、日志与有效结果刷新 | desktop/queue_page | test_desktop.py；真实许可证待验收 |
+| FR-022 | 四因素五水平 L25；每水平 5 次，每对组合 1 次，名义工况包含在 25 组中 | experiments/models | test_orthogonal.py |
+| FR-023 | 25/150 工况参数预览、逐因素误差、单位转换、导出和同事务入队 | desktop/orthogonal_dialog、jobs | test_desktop.py、test_orthogonal.py |
+| FR-024 | 队列、配置和结果保留正交批次、行号、排序及偏差 | models/solver_worker | test_jobs.py |
 | NFR-001 | 安装包包含默认配置、Qt 界面、图标与本地文档 | pyproject | wheel 构建与内容检查 |
 | NFR-002 | 字段、有限值、物理关系与 HTTP 错误明确 | models/server | test_api.py、test_config_storage.py |
 | NFR-003 | 版本冲突拒绝覆盖；原子保存无残留临时文件 | storage | test_config_storage.py |
