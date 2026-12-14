@@ -1,7 +1,7 @@
 """Reusable native controls and an SVG canvas with zoom and pan."""
 
-from PySide6.QtCore import QByteArray, QObject, QRunnable, Qt, Signal, Slot
-from PySide6.QtGui import QPainter
+from PySide6.QtCore import QByteArray, QObject, QRect, QRunnable, Qt, Signal, Slot
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtSvgWidgets import QGraphicsSvgItem
 from PySide6.QtWidgets import (
@@ -13,9 +13,45 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QScrollArea,
+    QStyle,
+    QStyledItemDelegate,
     QVBoxLayout,
     QWidget,
 )
+
+from ringforge.desktop.theme import COLORS
+
+
+class NavigationDelegate(QStyledItemDelegate):
+    """Paint a rounded desktop destination while retaining native list semantics."""
+
+    def paint(self, painter, option, index):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = option.rect.adjusted(2, 4, -2, -4)
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        if selected or hovered:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(COLORS["primary_container" if selected else "surface_high"]))
+            painter.drawRoundedRect(rect, 24, 24)
+        if option.state & QStyle.StateFlag.State_HasFocus:
+            painter.setPen(QPen(QColor(COLORS["primary"]), 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 24, 24)
+        icon = index.data(Qt.ItemDataRole.DecorationRole)
+        if icon:
+            icon.paint(painter, QRect(rect.left() + 16, rect.center().y() - 11, 22, 22))
+        painter.setPen(QColor(COLORS["on_primary_container" if selected else "on_surface_variant"]))
+        font = QFont(option.font)
+        font.setWeight(QFont.Weight.DemiBold if selected else QFont.Weight.Normal)
+        painter.setFont(font)
+        painter.drawText(
+            rect.adjusted(52, 0, -12, 0),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            index.data(Qt.ItemDataRole.DisplayRole),
+        )
+        painter.restore()
 
 
 class TaskSignals(QObject):
@@ -119,7 +155,7 @@ def card(title: str) -> tuple[QFrame, QVBoxLayout]:
     frame = QFrame()
     frame.setObjectName("card")
     layout = QVBoxLayout(frame)
-    layout.setContentsMargins(18, 17, 18, 17)
+    layout.setContentsMargins(20, 20, 20, 20)
     layout.setSpacing(12)
     layout.addWidget(label(title, "cardTitle"))
     return frame, layout
@@ -160,9 +196,9 @@ def canvas_card(title: str, canvas: SvgCanvas, active_canvas=None) -> tuple[QFra
     toolbar.addWidget(hint)
     toolbar.addStretch()
     target = active_canvas or (lambda: canvas)
-    toolbar.addWidget(button("−", lambda: target().zoom(1 / 1.2)))
-    toolbar.addWidget(button("+", lambda: target().zoom(1.2)))
-    toolbar.addWidget(button("适应窗口", lambda: target().fit()))
+    toolbar.addWidget(button("−", lambda: target().zoom(1 / 1.2), "text"))
+    toolbar.addWidget(button("+", lambda: target().zoom(1.2), "text"))
+    toolbar.addWidget(button("适应窗口", lambda: target().fit(), "text"))
     layout.addLayout(toolbar)
     layout.addWidget(canvas, 1)
     return frame, layout

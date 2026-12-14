@@ -199,9 +199,11 @@ class BenchmarkDialog(QDialog):
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setShowGrid(False)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(40)
         for row, case in enumerate(self.manifest["designs"]):
             for col, text in enumerate(
                 [
@@ -214,6 +216,7 @@ class BenchmarkDialog(QDialog):
         self.table.currentCellChanged.connect(
             lambda row, col, _old_row, _old_col: self.select_case(row, col) if row >= 0 else None
         )
+        self.table.setMinimumWidth(340)
         self.table.setMaximumWidth(410)
         body.addWidget(self.table)
         tabs = QTabWidget()

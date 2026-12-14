@@ -23,11 +23,11 @@ PLOT_LOCK = threading.RLock()
 STYLE = {
     "font.family": "DejaVu Sans",
     "font.size": 10,
-    "axes.labelcolor": "#64748b",
-    "text.color": "#475569",
-    "xtick.color": "#94a3b8",
-    "ytick.color": "#94a3b8",
-    "axes.edgecolor": "#dbe4e9",
+    "axes.labelcolor": "#5f6368",
+    "text.color": "#3c4043",
+    "xtick.color": "#5f6368",
+    "ytick.color": "#5f6368",
+    "axes.edgecolor": "#dadce0",
     "axes.spines.top": False,
     "axes.spines.right": False,
     "svg.fonttype": "none",
@@ -76,9 +76,9 @@ def render_geometry(
     centerline: bool = True,
 ) -> bytes:
     with PLOT_LOCK, mpl.rc_context(STYLE):
-        fig = Figure(figsize=(8, 5.5), layout="constrained", facecolor="#fbfcfd")
+        fig = Figure(figsize=(8, 5.5), layout="constrained", facecolor="#ffffff")
         ax = fig.add_subplot()
-        ax.set_facecolor("#fbfcfd")
+        ax.set_facecolor("#ffffff")
         if view == "section":
             p = project.process
             width = project.geometry.width_nm
@@ -98,8 +98,8 @@ def render_geometry(
                     (-span / 2, 0),
                     span,
                     p.slab_thickness_nm,
-                    facecolor="#79bdb8",
-                    edgecolor="#318e87",
+                    facecolor="#c2d8ff",
+                    edgecolor="#1967d2",
                 )
             )
             ax.add_patch(
@@ -107,8 +107,8 @@ def render_geometry(
                     (-width / 2, p.slab_thickness_nm),
                     width,
                     p.etch_depth_nm,
-                    facecolor="#79bdb8",
-                    edgecolor="#318e87",
+                    facecolor="#c2d8ff",
+                    edgecolor="#1967d2",
                 )
             )
             ax.text(
@@ -137,19 +137,19 @@ def render_geometry(
             for polygon in geometry["ring_polygons"]:
                 ax.add_patch(
                     Polygon(
-                        np.asarray(polygon) * 1e6, facecolor="#83c4be", edgecolor="none", zorder=3
+                        np.asarray(polygon) * 1e6, facecolor="#c2d8ff", edgecolor="none", zorder=3
                     )
                 )
             for boundary in ("outer_boundary", "inner_boundary"):
                 a = np.asarray(geometry[boundary]) * 1e6
                 a = np.vstack([a, a[0]])
-                ax.plot(a[:, 0], a[:, 1], color="#267f79", lw=0.85, zorder=4)
+                ax.plot(a[:, 0], a[:, 1], color="#1967d2", lw=0.85, zorder=4)
             for polygon in geometry["bus_polygons"]:
                 ax.add_patch(
                     Polygon(
                         np.asarray(polygon) * 1e6,
-                        facecolor="#658d9f",
-                        edgecolor="#476e82",
+                        facecolor="#d3e3fd",
+                        edgecolor="#5b78a3",
                         lw=0.8,
                         zorder=3,
                     )
@@ -157,7 +157,7 @@ def render_geometry(
             if centerline:
                 a = np.asarray(geometry["centerline"]) * 1e6
                 a = np.vstack([a, a[0]])
-                ax.plot(a[:, 0], a[:, 1], color="#3f8c87", lw=0.6, ls=(0, (4, 4)), zorder=5)
+                ax.plot(a[:, 0], a[:, 1], color="#6489b3", lw=0.6, ls=(0, (4, 4)), zorder=5)
             for name, point in geometry["ports"].items():
                 x, y = np.array(point) * 1e6
                 ax.annotate(
@@ -196,7 +196,7 @@ def render_width_profile(geometry: dict, fmt: str = "svg") -> bytes:
         s = np.asarray(geometry["arclength_m"]) * 1e6
         width = np.asarray(geometry["width_profile_m"]) * 1e9
         perimeter = geometry["metrics"]["analytic_perimeter_um"]
-        ax.plot(np.r_[s, perimeter], np.r_[width, width[0]], color="#218d82", lw=1.8)
+        ax.plot(np.r_[s, perimeter], np.r_[width, width[0]], color="#008577", lw=1.8)
         ax.set(xlabel="Centreline arclength s (µm)", ylabel="Ring width (nm)", xlim=(0, perimeter))
         ax.grid(color="#e9eef1", lw=0.7)
         ax.margins(y=0.15)
@@ -232,7 +232,7 @@ def render_spectra(
                         raise ValueError("全零光谱无法进行相对 dB 归一化")
                     y = 10 * np.log10(np.maximum(y / peak, 1e-12))
                 color = (
-                    ("#367695" if channel == "through" else "#218d82")
+                    ("#367695" if channel == "through" else "#008577")
                     if len(spectra) == 1
                     else PALETTE[i]
                 )

@@ -4,11 +4,11 @@
 
 **微环谐振器设计、FDTD 自动仿真与光谱分析。**
 
-`v0.4.0` · 原生桌面应用 · Python 3.11+ · [MIT License](LICENSE)
+`v0.4.1` · 原生桌面应用 · Python 3.11+ · [MIT License](LICENSE)
 
 [下载 Windows 版](https://github.com/zhouxing111/ringforge/releases/latest) · [开始使用](#开始使用) · [FDTD 接入](src/ringforge/guide/fdtd_queue.md) · [文档](#文档)
 
-![RingForge 中的变宽跑道形微环设计](docs/images/ringforge-geometry.png)
+![白底 Material 风格的 RingForge 变宽椭圆微环设计](docs/images/ringforge-geometry.png)
 
 RingForge 把微环建模、仿真排队和光谱分析放进同一个桌面窗口。调整尺寸时，可以直接看到器件轮廓和线宽变化；设计确定后，可以沿用已经跑通的 Lumerical 工程批量运行，再比较不同设计的 Through / Drop 光谱。
 
@@ -39,11 +39,15 @@ FDTD 自动化目前面向 **Windows 本地工作站**。执行接口已实现�
 
 ## 开始使用
 
+客户端采用白底 Material 风格，提供图标导航、参数卡片和可缩放绘图。界面约定与主题入口见[桌面视觉说明](docs/DESIGN.md)。
+
 ### L25 正交工况
 
 在仿真队列打开「L25 正交工况」，设置半径、耦合间隙、环线宽和刻蚀深度的名义值及误差水平。默认偏差为 **−5、−3、0、+3、+5 nm**，一个设计自动生成 **25 组**，六种基准形状可分别生成，共 **150 组**。
 
 先预览偏差和实际参数，再选择导出 CSV / JSON / 几何包，或一次加入仿真队列。25 组中已经包含全零名义工况。每个因素的误差可单独设置，线宽也可选择同步改变总线。步骤、单位和正交表定义见 [L25 使用说明](src/ringforge/guide/orthogonal.md)。
+
+![L25 参数设置与 25 组工况预览](docs/images/ringforge-l25.png)
 
 ### Windows：下载后直接运行
 

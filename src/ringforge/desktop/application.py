@@ -5,8 +5,8 @@ import sys
 from importlib.resources import files
 from pathlib import Path
 
-from PySide6.QtCore import QThreadPool, QTimer, Slot
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QKeySequence, QPalette
+from PySide6.QtCore import QSize, Qt, QThreadPool, QTimer, Slot
+from PySide6.QtGui import QAction, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QStackedWidget,
@@ -29,7 +30,8 @@ from ringforge.desktop.dialogs import BenchmarkDialog, ImportDialog, SnapshotDia
 from ringforge.desktop.pages import AnalysisPage, DocsPage, GeometryPage, ProcessPage
 from ringforge.desktop.queue_page import QueuePage
 from ringforge.desktop.session import DesktopSession
-from ringforge.desktop.widgets import Task, button, label
+from ringforge.desktop.theme import apply_theme
+from ringforge.desktop.widgets import NavigationDelegate, Task, button, label
 from ringforge.exports import geometry_bundle
 from ringforge.models import ProjectConfig
 from ringforge.plotting import render_geometry, render_spectra, render_width_profile
@@ -61,7 +63,7 @@ class MainWindow(QMainWindow):
         self.geometry_valid = False
         self.analysis_valid = False
         self.resize(1440, 940)
-        self.setMinimumSize(1080, 720)
+        self.setMinimumSize(1280, 800)
         self.setWindowIcon(QIcon(str(files("ringforge").joinpath("desktop/assets/icon.svg"))))
         self.geometry_timer, self.analysis_timer = QTimer(self), QTimer(self)
         for timer in (self.geometry_timer, self.analysis_timer):
@@ -82,40 +84,65 @@ class MainWindow(QMainWindow):
         outer.setSpacing(0)
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(195)
+        sidebar.setFixedWidth(216)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(18, 28, 18, 24)
-        side.setSpacing(13)
-        side.addWidget(label("◎ RingForge", "brand"))
-        side.addWidget(label("PHOTONICS WORKSPACE", "brandCaption"))
-        side.addSpacing(18)
-        self.project_name = label(self.session.store.root.name, "sidebarProject")
-        side.addWidget(self.project_name)
-        side.addWidget(label("本地研究项目", "sidebarText"))
-        side.addSpacing(20)
+        side.setContentsMargins(16, 28, 16, 20)
+        side.setSpacing(8)
+        brand = QHBoxLayout()
+        brand.setSpacing(8)
+        mark = QLabel()
+        mark.setPixmap(self.windowIcon().pixmap(32, 32))
+        brand.addWidget(mark)
+        brand.addWidget(label("RingForge", "brand"), 1)
+        side.addLayout(brand)
+        side.addWidget(label("微环设计与仿真", "sidebarText"))
+        side.addSpacing(24)
+        side.addWidget(label("工作空间", "brandCaption"))
         self.navigation = QListWidget()
         self.navigation.setObjectName("navigation")
-        self.navigation.addItems(
-            [
-                "01   几何工作台",
-                "02   工艺与仿真配置",
-                "03   数据分析",
-                "04   接口与文档",
-                "05   仿真队列",
-            ]
-        )
+        self.navigation.setAccessibleName("工作区导航")
+        self.navigation.setItemDelegate(NavigationDelegate(self.navigation))
+        self.navigation.setIconSize(QSize(22, 22))
+        self.navigation.setSpacing(2)
+        self.navigation.setFixedHeight(300)
+        self.navigation.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        for index, (title, icon) in enumerate(
+            (
+                ("几何工作台", "geometry"),
+                ("工艺与仿真", "process"),
+                ("数据分析", "analysis"),
+                ("接口与文档", "docs"),
+                ("仿真队列", "queue"),
+            )
+        ):
+            item = QListWidgetItem(
+                QIcon(str(files("ringforge").joinpath(f"desktop/assets/nav-{icon}.svg"))), title
+            )
+            item.setSizeHint(QSize(0, 52))
+            item.setToolTip(f"{TITLES[index][1]} · Ctrl+{index + 1}")
+            self.navigation.addItem(item)
         side.addWidget(self.navigation)
         side.addStretch()
-        side.addWidget(label("PHASE 0\n\n从参数，到可复现设计。", "sidebarText"))
-        side.addSpacing(25)
-        side.addWidget(label(f"原生桌面客户端\nv{__version__}", "sidebarText"))
+        project = QFrame()
+        project.setObjectName("projectCard")
+        project_box = QVBoxLayout(project)
+        project_box.setContentsMargins(14, 14, 14, 14)
+        project_box.setSpacing(6)
+        project_box.addWidget(label("当前项目", "sidebarText"))
+        self.project_name = label(self.session.store.root.name, "sidebarProject")
+        self.project_name.setToolTip(str(self.session.store.root))
+        project_box.addWidget(self.project_name)
+        side.addWidget(project)
+        side.addSpacing(8)
+        side.addWidget(label(f"桌面客户端  ·  v{__version__}", "sidebarText"))
         outer.addWidget(sidebar)
         content = QWidget()
         body = QVBoxLayout(content)
-        body.setContentsMargins(24, 23, 24, 20)
-        body.setSpacing(16)
+        body.setContentsMargins(24, 24, 24, 20)
+        body.setSpacing(20)
         heading = QHBoxLayout()
         title_box = QVBoxLayout()
+        title_box.setSpacing(6)
         self.eyebrow = label("", "eyebrow")
         self.title = label("", "pageTitle")
         self.subtitle = label("", "muted")
@@ -215,7 +242,7 @@ class MainWindow(QMainWindow):
             return
         self.pages.setCurrentIndex(index)
         eyebrow, title, subtitle = TITLES[index]
-        self.eyebrow.setText(eyebrow + " / DESKTOP")
+        self.eyebrow.setText(eyebrow)
         self.title.setText(title)
         self.subtitle.setText(subtitle)
         self.snapshot_button.setVisible(index == 0)
@@ -635,31 +662,13 @@ class MainWindow(QMainWindow):
 
 
 def configure_application(app):
-    """Keep all native controls readable when the host desktop uses dark mode."""
+    """Keep the native white theme consistent with both light and dark OS settings."""
     app.setApplicationName("RingForge")
     app.setApplicationDisplayName("RingForge")
     app.setApplicationVersion(__version__)
     app.setOrganizationName("RingForge")
     app.setWindowIcon(QIcon(str(files("ringforge").joinpath("desktop/assets/icon.svg"))))
-    app.setStyle("Fusion")
-    app.setFont(QFont("Arial", 11))
-    palette = QPalette()
-    for role, color in {
-        QPalette.ColorRole.Window: "#f4f7f9",
-        QPalette.ColorRole.WindowText: "#314d5d",
-        QPalette.ColorRole.Base: "#ffffff",
-        QPalette.ColorRole.AlternateBase: "#f5f8fa",
-        QPalette.ColorRole.Text: "#314d5d",
-        QPalette.ColorRole.Button: "#ffffff",
-        QPalette.ColorRole.ButtonText: "#567480",
-        QPalette.ColorRole.Highlight: "#b7ded3",
-        QPalette.ColorRole.HighlightedText: "#244f47",
-        QPalette.ColorRole.ToolTipBase: "#ffffff",
-        QPalette.ColorRole.ToolTipText: "#314d5d",
-    }.items():
-        palette.setColor(role, QColor(color))
-    app.setPalette(palette)
-    app.setStyleSheet(files("ringforge").joinpath("desktop/assets/style.qss").read_text("utf-8"))
+    apply_theme(app)
 
 
 def launch(workspace: Path) -> int:

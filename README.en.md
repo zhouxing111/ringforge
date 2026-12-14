@@ -4,11 +4,11 @@
 
 **Microring resonator design, FDTD automation, and optical spectrum analysis.**
 
-`v0.4.0` · Native desktop app · Python 3.11+ · [MIT License](LICENSE)
+`v0.4.1` · Native desktop app · Python 3.11+ · [MIT License](LICENSE)
 
 [Download for Windows](https://github.com/zhouxing111/ringforge/releases/latest) · [Get started](#get-started) · [FDTD setup](src/ringforge/guide/fdtd_queue.md) · [Documentation](#documentation)
 
-![A racetrack resonator with a varying waveguide width in RingForge](docs/images/ringforge-geometry.png)
+![A varying-width elliptical resonator in the white Material-inspired RingForge desktop](docs/images/ringforge-geometry.png)
 
 RingForge brings microring modeling, simulation queues, and spectrum analysis into one desktop application. Change a dimension and inspect the shape and width profile. Once a design is ready, use an established Lumerical project as a template, run a batch, and compare the resulting Through and Drop spectra.
 
@@ -39,11 +39,15 @@ The default optical settings are **C-band, 1530–1565 nm, a 1550 nm reference w
 
 ## Get started
 
+The desktop uses a white Material-inspired theme with icon navigation, parameter cards, and zoomable plots. See the [desktop design notes](docs/DESIGN.md) for visual roles and theme entry points.
+
 ### L25 orthogonal studies
 
 Open the L25 dialog from the simulation queue to set nominal radius, coupling gap, ring width, and etch depth, then choose five offsets for each factor. The defaults are **−5, −3, 0, +3, +5 nm**. Generate **25 cases per design**, or **150 cases** across the six reference shapes.
 
 Preview offsets alongside actual dimensions, then export CSV, JSON, and geometry files or add the whole batch to the queue. The all-zero nominal case is already included in the 25 runs. Levels can be edited per factor, and width offsets can optionally apply to both the ring and buses. See the [L25 guide](src/ringforge/guide/orthogonal.md) for units, ordering, and the array construction.
+
+![L25 factor settings and a 25-case preview](docs/images/ringforge-l25.png)
 
 ### Windows: download and run
 

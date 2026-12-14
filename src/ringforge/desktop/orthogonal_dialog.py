@@ -75,10 +75,12 @@ class OrthogonalDialog(QDialog):
         preset.addStretch()
         layout.addLayout(preset)
         self.factors = QTableWidget(4, 7)
+        self.factors.setObjectName("factorLevels")
         self.factors.setHorizontalHeaderLabels(
             ["因素 / 名义单位", "名义值", *[f"水平 {i} / nm" for i in range(1, 6)]]
         )
         self.factors.verticalHeader().hide()
+        self.factors.verticalHeader().setDefaultSectionSize(36)
         self.factors.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.factors.setMaximumHeight(190)
         g = self.base.geometry
@@ -128,6 +130,9 @@ class OrthogonalDialog(QDialog):
             ]
         )
         self.preview.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.preview.setShowGrid(False)
+        self.preview.verticalHeader().hide()
+        self.preview.verticalHeader().setDefaultSectionSize(36)
         self.preview.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.ResizeToContents
         )
