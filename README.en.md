@@ -4,60 +4,36 @@
 
 **Microring resonator design, FDTD automation, and optical spectrum analysis.**
 
+RingForge brings parametric microring modeling, study generation, simulation queues, and result analysis into one desktop application. Start with a design, compare shapes and width profiles, then use an established Lumerical project to run a batch and compare its Through and Drop spectra.
+
 `v0.4.1` · Native desktop app · Python 3.11+ · [MIT License](LICENSE)
 
-[Download for Windows](https://github.com/zhouxing111/ringforge/releases/latest) · [Get started](#get-started) · [FDTD setup](src/ringforge/guide/fdtd_queue.md) · [Documentation](#documentation)
+[Download for Windows](https://github.com/zhouxing111/ringforge/releases/latest) · [Installation](#installation) · [Workflow](#workflow) · [Documentation](#documentation)
 
-![A varying-width elliptical resonator in the white Material-inspired RingForge desktop](docs/images/ringforge-geometry.png)
+![Parameters and geometry preview for a varying-width elliptical resonator](docs/images/ringforge-geometry.png)
 
-RingForge brings microring modeling, simulation queues, and spectrum analysis into one desktop application. Change a dimension and inspect the shape and width profile. Once a design is ready, use an established Lumerical project as a template, run a batch, and compare the resulting Through and Drop spectra.
+## Features
 
-The project grew out of a practical need: comparing resonator shapes, width profiles, and fabrication variations involves a lot of repeated setup. RingForge handles those steps so that each design is easier to revisit and compare. Geometry design and analysis of existing spectra work without a commercial solver.
+- **Process and optical settings.** Edit silicon thickness, etch depth, wavelength range, and simulation parameters. Slab thickness is calculated automatically; material and BOX information are read from the FDTD template when connected.
+- **Parametric geometry.** Build circular, elliptical, and racetrack rings with uniform or segment-based width profiles. Inspect layouts, cross-sections, and width curves, with checks for boundaries, gaps, and curvature.
+- **Tolerance studies.** Generate L25 orthogonal cases for radius, coupling gap, ring width, and etch depth. Preview actual dimensions, export the cases, or add a batch to the queue.
+- **Automated FDTD queues.** Use an adapted `.fsp` template to generate geometry, position sources and monitors, run jobs in sequence, and save separate projects and spectra. Stop after the current job, inspect failures, and retry them.
+- **Spectrum comparison and export.** Import simulation or measurement CSV files, compare Through and Drop traces, detect resonances, estimate FSR and sampled Q, and export figures and analysis records.
+- **Design and result records.** Save configurations and design snapshots. Jobs retain their parameters, case identifiers, template hashes, and software versions so that results can be traced back to their inputs.
 
-## What you can do
+Geometry design and analysis of existing spectra work independently. Automated simulation requires Lumerical FDTD on the same workstation, a valid license, and an adapted reference project.
 
-- **Design resonators.** Build circular, elliptical, and racetrack rings with independent centerline and width settings. Edit radii, straight lengths, waveguide widths, and coupling gaps; preview the layout, cross-section, and width profile; check boundaries, actual gaps, and curvature.
-- **Automate FDTD runs.** Use the Lumerical Python API (`lumapi`) with an adapted `.fsp` template to generate geometry, place sources and monitors, and run jobs in sequence. Each job keeps its own project and spectra. You can stop after the current job, inspect failures, and retry them.
-- **Compare spectra.** Import simulation or measurement CSV files, overlay Through and Drop traces, detect resonances, and estimate FSR and sampled Q. Switch between linear power and relative dB, then export SVG, PDF, PNG, CSV, or JSON.
-- **Explore fabrication variations.** Apply width, silicon-thickness, and etch-depth offsets and inspect the resulting geometry, coupling gap, and slab thickness. Save designs and reload them for later comparison.
+## Installation
 
-FDTD automation currently targets a **local Windows workstation**. The execution interface is implemented; compatibility with real templates and mesh/time convergence are still being validated. Start with one standard ring before moving to a batch. Sampled Q is intended for initial comparisons and is not a convergence-validated loaded Q.
-
-## Six reference designs
-
-The built-in library provides six designs with the same centerline perimeter. Load a design as a starting point, edit it, or export it for a comparison study.
-
-| Centerline | Uniform width | Varying width |
-| --- | --- | --- |
-| Circular | D01 | D02 |
-| Elliptical | D03 | D04 |
-| Racetrack | D05 | D06 |
-
-All six have a centerline perimeter of approximately **50.2655 µm**. Uniform designs use a 450 nm width; varying-width designs range from 450 to 750 nm. On the racetrack, widening is limited to the bends, while the straight sections remain 450 nm wide.
-
-The default optical settings are **C-band, 1530–1565 nm, a 1550 nm reference wavelength, and TE0**. These can be changed for your study. Six fabrication offsets, together with the nominal case, give **42 geometry cases**. Exporting them does not launch 42 FDTD simulations. See the [reference-design guide](src/ringforge/guide/benchmarks.md) for dimensions, width functions, and offsets.
-
-## Get started
-
-The desktop uses a white Material-inspired theme with icon navigation, parameter cards, and zoomable plots. See the [desktop design notes](docs/DESIGN.md) for visual roles and theme entry points.
-
-### L25 orthogonal studies
-
-Open the L25 dialog from the simulation queue to set nominal radius, coupling gap, ring width, and etch depth, then choose five offsets for each factor. The defaults are **−5, −3, 0, +3, +5 nm**. Generate **25 cases per design**, or **150 cases** across the six reference shapes.
-
-Preview offsets alongside actual dimensions, then export CSV, JSON, and geometry files or add the whole batch to the queue. The all-zero nominal case is already included in the 25 runs. Levels can be edited per factor, and width offsets can optionally apply to both the ring and buses. See the [L25 guide](src/ringforge/guide/orthogonal.md) for units, ordering, and the array construction.
-
-![L25 factor settings and a 25-case preview](docs/images/ringforge-l25.png)
-
-### Windows: download and run
+### Windows
 
 Download **`RingForge.exe`** from [Releases](https://github.com/zhouxing111/ringforge/releases/latest) and open it. No separate Python installation is needed. The first launch creates a workspace at `Documents/RingForge`.
 
-To run FDTD jobs, install Lumerical FDTD on the same Windows computer, configure a valid license, and prepare an adapted `.fsp` template. The single-file application can also launch its own solver worker, so the queue does not need a separate Python environment.
+For FDTD runs, use RingForge on the Windows workstation where Lumerical FDTD is installed. The single-file application launches its own solver worker; configure the template using the workflow below.
 
-The desktop interface is currently in Chinese. This page describes installation and the main workflow in English.
+The desktop interface is currently in Chinese. This README covers installation and the main workflow in English.
 
-### Install from source
+### From source
 
 Use Python 3.11 or later. macOS and Linux currently run from source. If you plan to use `lumapi`, also check that your Python version is supported by your Ansys installation.
 
@@ -81,22 +57,59 @@ Windows PowerShell:
 .\.venv\Scripts\ringforge-desktop.exe --workspace .
 ```
 
-## From a design to a set of results
+## Workflow
 
-1. **Set up the design.** Choose the geometry, width profile, and wavelength range, then inspect the preview. When FDTD connects, material and BOX information are read from the template.
-2. **Add jobs.** Queue the current design or the six reference designs. Jobs keep the parameters they had when added, so later edits do not change them.
-3. **Connect and run.** Select the Ansys API directory, template, and object names. After the preflight check, start the queue. RingForge opens and reuses its own visible FDTD session.
-4. **Compare and export.** Open the returned spectra in the analysis page, compare resonances and FSR, and export figures or data.
+### 1. Set up the process and geometry
+
+In the process and simulation page, configure the cross-section, optical settings, and simulation parameters. The initial cross-section uses **220 nm silicon, a 130 nm etch, and a 90 nm slab**. Slab thickness is calculated as silicon thickness minus etch depth. The default scan is **C-band, 1530–1565 nm**, with a **1550 nm** reference wavelength and **TE0** as the target mode.
+
+In the geometry page, choose the centerline shape and width profile, then enter dimensions such as radius, gap, and bus width. The library includes six designs with the same centerline perimeter:
+
+| Centerline | Uniform width | Varying width |
+| --- | --- | --- |
+| Circular | D01 | D02 |
+| Elliptical | D03 | D04 |
+| Racetrack | D05 | D06 |
+
+All six have a centerline perimeter of approximately **50.2655 µm**. Uniform designs use a 450 nm width; varying-width designs range from 450 to 750 nm. On the racetrack, widening is limited to the bends, while the straight sections remain 450 nm wide. Load a reference, change its parameters, and save it as your own design. Dimensions and width functions are described in the [reference-design guide](src/ringforge/guide/benchmarks.md).
+
+### 2. Generate the cases to compare
+
+For a comparison of nominal designs, queue the current design or the six references directly. To study offsets in the four parameters, open the L25 dialog from the simulation queue or the Project menu (Ctrl+L):
+
+1. Set nominal radius, coupling gap, ring width, and etch depth.
+2. Set five offsets per factor. The defaults are **−5, −3, 0, +3, +5 nm**.
+3. Generate a preview, check offsets and actual dimensions, then export the cases or queue the batch.
+
+Each design produces **25 cases**, or **150 cases** across the six references. The all-zero nominal case is already included in each set of 25. Nominal radius uses µm; all offsets use nm and are converted by the software. Offset levels can be edited separately for each factor. Width offsets apply to the ring by default, with an option to change the ring and buses together.
+
+![L25 factor settings and a 25-case preview](docs/images/ringforge-l25.png)
+
+Exports include a CSV case table, JSON configurations, and geometry files with coordinates in meters. Queued jobs keep their parameters as they were when added; later edits do not change them. Generating or exporting cases does not start the solver: connect FDTD and start the queue when ready. See the [L25 guide](src/ringforge/guide/orthogonal.md) for ordering, random seeds, and the array definition.
+
+### 3. Connect the template and run FDTD
+
+For the first setup, make a dedicated copy of an `.fsp` project that already runs manually. Follow the setup guide to organize the replaceable geometry group, FDTD region, mode source, and Through/Drop power monitors.
+
+In the simulation queue, select the Ansys API directory, reference project, and object names. Confirm the template settings and connect FDTD. RingForge opens and manages its own visible FDTD session, reads material and BOX information, and generates a preflight project. Once connected, start the queue.
+
+For each job, RingForge generates geometry, updates sources and monitors, sets the scan, runs the simulation, and saves a separate project and spectrum. The original template stays intact. Outputs go to `results/JOB_ID/` in the workspace. After the template has been adapted, individual jobs do not require manually opening a project or clicking Run.
 
 ![Six reference designs waiting in the RingForge simulation queue](docs/images/ringforge-queue.png)
 
 *All six jobs shown here are pending. No solver is connected in this screenshot.*
 
-A template needs to be adapted once. RingForge then updates the geometry, sources, monitors, and simulation region for each design, leaving the original template intact and saving results in separate job folders. Object conventions and first-time setup are covered in the [FDTD automation guide](src/ringforge/guide/fdtd_queue.md).
+To pause scheduling, choose the option to stop after the current job. That job finishes exporting, and the remaining jobs stay pending. Object conventions, automated updates, and failure recovery are covered in the [FDTD automation guide](src/ringforge/guide/fdtd_queue.md).
 
-## Python and batch workflows
+### 4. Compare spectra and export results
 
-You can use the same geometry functions in your own Python scripts:
+Select returned simulation spectra in the analysis page, or import an existing CSV. For nonstandard files, specify the wavelength and Through/Drop columns, units, and power direction.
+
+All datasets use the same plotting and analysis functions. Overlay traces, switch between linear power and relative dB, set the display wavelength range, and inspect resonances, FSR, and sampled Q. Export figures as **SVG, PNG, or PDF** and analysis records as **CSV or JSON**. Source references and hashes remain with the records so you can find the corresponding data and design.
+
+## Python interfaces and batch exports
+
+Scripts and the desktop application share the same geometry modules. This example loads the D06 reference and generates the common geometry output:
 
 ```python
 from ringforge.benchmarks import pilot_config
@@ -107,17 +120,26 @@ geometry = generate_geometry(project.geometry)
 # Coordinates in geometry are in meters.
 ```
 
-Export the six reference designs and their 42 geometry cases:
+Export references or orthogonal cases from the command line:
 
 ```bash
+# Six references, each with a nominal case and six fabrication offsets: 42 geometry cases
 ringforge benchmarks --output artifacts/benchmarks
+
+# Generate 25 L25 cases from a project configuration
+ringforge orthogonal --config project.yaml --output artifacts/l25
+
+# Generate an L25 set for each of the six references: 150 cases
+ringforge orthogonal --config project.yaml --pilot --output artifacts/six_shapes_l25
 ```
 
-Activate the installation environment first, or use the `ringforge` executable inside `.venv`. The [interface guide](src/ringforge/guide/interfaces.md) describes inputs, outputs, and data formats.
+These commands generate configurations and geometry files only. Activate the installation environment first, or use the `ringforge` executable inside `.venv`. The [interface guide](src/ringforge/guide/interfaces.md) covers configuration formats, geometry inputs and outputs, and custom module integration.
 
-## What's next
+## Current scope and planned work
 
-The immediate focus is validation on real FDTD workstations and standard devices. Next come arbitrary-position width control, general batch-design imports, and broader fabrication-tolerance studies. Performance prediction, inverse design, and GDSII export are also planned.
+FDTD automation currently targets a **local Windows workstation**. Template compatibility, mode selection, and mesh/time convergence need to be validated on that workstation. Start with one standard ring before moving to a batch. Sampled Q is an estimate and does not replace a convergence-validated loaded Q.
+
+Geometry currently supports uniform and fixed segment-based width profiles. Arbitrary-position width control and general batch-design imports are planned; the [batch-import format proposal](docs/GEOMETRY_IMPORT_V2.md) is a draft. Further work includes broader fabrication-tolerance analysis, performance prediction, inverse design, and GDSII export.
 
 ## Documentation
 
@@ -128,8 +150,7 @@ The detailed guides below are currently in Chinese.
 - [L25 orthogonal cases, preview, and queueing](src/ringforge/guide/orthogonal.md)
 - [FDTD templates and automated runs](src/ringforge/guide/fdtd_queue.md)
 - [Python interfaces, data formats, and exports](src/ringforge/guide/interfaces.md)
-- [Batch-design import proposal](docs/GEOMETRY_IMPORT_V2.md)
-- [Architecture](src/ringforge/guide/architecture.md) · [Development and validation notes](docs/VALIDATION.md) · [Changelog](CHANGELOG.md)
+- [Architecture](src/ringforge/guide/architecture.md) · [Validation notes](docs/VALIDATION.md) · [Changelog](CHANGELOG.md)
 
 ## Contributing
 
