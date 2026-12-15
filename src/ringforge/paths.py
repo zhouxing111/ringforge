@@ -85,8 +85,17 @@ def sample_path(config: GeometryConfig) -> PathFrame:
     a = b * config.axis_ratio
     m = 1 - (b / a) ** 2
     perimeter = ellipse_perimeter_m(config)
-    if config.width_mode == "segment_sine" or config.sampling_mode == "arclength":
+    if (
+        config.width_mode in ("segment_sine", "coupling_smooth")
+        or config.sampling_mode == "arclength"
+    ):
         s = np.linspace(0, perimeter, config.samples, endpoint=False)
+        if config.width_mode == "coupling_smooth":
+            # Include plateau ends explicitly so polygon sampling cannot erase them.
+            edge = config.coupling_length_um * 1e-6 / 2
+            joins = [edge, perimeter / 2 - edge, perimeter / 2 + edge, perimeter - edge]
+            merged = np.sort(np.r_[s, joins])
+            s = merged[np.r_[True, np.diff(merged) > perimeter * 1e-12]]
         beta_grid = np.linspace(0, 2 * np.pi, max(4097, config.samples * 8 + 1))
         beta = np.interp(s, a * ellipeinc(beta_grid, m), beta_grid)
         for _ in range(3):
@@ -119,7 +128,9 @@ def sample_path(config: GeometryConfig) -> PathFrame:
 
 
 def sample_width(config: GeometryConfig, frame: PathFrame) -> np.ndarray:
-    if config.width_mode == "segment_sine":
+    if config.width_mode == "coupling_smooth":
+        increment = smooth_bend_increment(config, frame.segment_u)
+    elif config.width_mode == "segment_sine":
         increment = np.where(
             frame.curved, np.abs(np.sin(np.pi * frame.segment_u)) ** (2 * config.shape_factor), 0
         )
@@ -128,3 +139,14 @@ def sample_width(config: GeometryConfig, frame: PathFrame) -> np.ndarray:
     else:
         increment = np.zeros(len(frame.parameter))
     return (config.width_nm + config.delta_width_nm * increment) * 1e-9
+
+
+def smooth_bend_increment(config: GeometryConfig, local: np.ndarray) -> np.ndarray:
+    """C1 bump between finite, constant-width upper/lower coupling plateaus."""
+    edge = config.coupling_length_um * 1e-6 / ellipse_perimeter_m(config)
+    t = (local - edge) / (1 - 2 * edge)
+    return np.where(
+        (t > 0) & (t < 1),
+        np.sin(np.pi * np.clip(t, 0, 1)) ** (2 * config.shape_factor),
+        0.0,
+    )

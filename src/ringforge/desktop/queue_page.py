@@ -2,9 +2,11 @@
 
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, Signal
+from PySide6.QtCore import QProcess, Qt, Signal
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -73,7 +75,7 @@ class QueuePage(QWidget):
             ("through_monitor", "Through 监视器", None),
             ("drop_monitor", "Drop 监视器", None),
             ("box_name", "BOX 对象", None),
-            ("cladding_name", "上包层对象", None),
+            ("cladding_name", "上包层对象（用背景时留空）", None),
             ("mesh_name", "局部网格（可选）", None),
             ("port_offset_um", "端口距环外缘 / µm", None),
             ("pml_buffer_um", "端口至区域边缘 / µm", None),
@@ -137,6 +139,13 @@ class QueuePage(QWidget):
         second.addWidget(button("取消所选待运行项", self.cancel_selected))
         second.addWidget(button("重试所选失败项", self.retry_selected))
         body.addLayout(second)
+        queue_actions = QHBoxLayout()
+        queue_actions.addWidget(button("移除选中 · Delete", self.remove_selected))
+        queue_actions.addWidget(button("清空队列", self.clear_queue))
+        queue_actions.addWidget(label("Shift 连选 / Ctrl 多选；保留配置与结果", "muted"))
+        body.addLayout(queue_actions)
+        body.addWidget(button("型号与误差范围扫描 · 实时组数 / 存储…", self.show_sweep, "tonal"))
+        body.addWidget(button("非均匀线宽 LHS · 几何 / 线宽预览…", self.show_width_lhs, "tonal"))
         body.addWidget(button("L25 正交工况 · 生成 / 预览 / 入队…", self.show_orthogonal, "tonal"))
         body.addWidget(
             label(
@@ -147,7 +156,10 @@ class QueuePage(QWidget):
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["任务", "状态", "配置指纹", "错误 / 输出目录"])
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
+        self.delete_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Delete), self.table)
+        self.delete_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.delete_shortcut.activated.connect(self.remove_selected)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setShowGrid(False)
         self.table.verticalHeader().hide()
@@ -196,6 +208,16 @@ class QueuePage(QWidget):
 
     def report(self, exc):
         self.log.appendPlainText(str(exc))
+        self.persist_log(str(exc))
+
+    def persist_log(self, text):
+        try:
+            self.store.state.mkdir(parents=True, exist_ok=True)
+            with (self.store.state / "client.log").open("a", encoding="utf-8") as stream:
+                stream.write(datetime.now(timezone.utc).isoformat() + " " + text + "\n")
+        except OSError:
+            # Failure to write a diagnostic log must not break the worker protocol.
+            pass
 
     def save_settings(self):
         try:
@@ -253,6 +275,7 @@ class QueuePage(QWidget):
         )
 
     def handle_event(self, data):
+        self.persist_log(json.dumps(data, ensure_ascii=False))
         event = data["event"]
         if event == "ready":
             self.send("connect")
@@ -381,6 +404,30 @@ class QueuePage(QWidget):
         except (ValueError, OSError) as exc:
             self.report(exc)
 
+    def show_width_lhs(self):
+        from ringforge.desktop.width_lhs_dialog import WidthLhsDialog
+
+        try:
+            dialog = WidthLhsDialog(self.config_getter(), self.store, self)
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self.refresh()
+                self.report(f"已保存非均匀线宽 LHS 批次，加入 {len(dialog.created_job_ids)} 项任务")
+                self.jobs_added.emit(len(dialog.created_job_ids))
+        except (ValueError, OSError) as exc:
+            self.report(exc)
+
+    def show_sweep(self):
+        from ringforge.desktop.sweep_dialog import SweepDialog
+
+        try:
+            dialog = SweepDialog(self.config_getter(), self.store, self)
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self.refresh()
+                self.report(f"已保存型号与误差批次，加入 {len(dialog.created_job_ids)} 项任务")
+                self.jobs_added.emit(len(dialog.created_job_ids))
+        except (ValueError, OSError) as exc:
+            self.report(exc)
+
     def add_pilot(self):
         try:
             current = self.config_getter().input_dict()
@@ -399,40 +446,73 @@ class QueuePage(QWidget):
         row = self.table.currentRow()
         return self.rows[row]["id"] if 0 <= row < len(self.rows) else None
 
+    def selected_ids(self):
+        return [
+            self.rows[index.row()]["id"] for index in self.table.selectionModel().selectedRows()
+        ]
+
+    def remove_selected(self):
+        try:
+            count = self.store.remove_from_queue(self.selected_ids())
+            self.refresh()
+            self.report(f"已从队列移除 {count} 项，配置与结果仍保留在数据目录")
+        except (ValueError, OSError) as exc:
+            self.report(exc)
+
+    def clear_queue(self):
+        try:
+            ids = [
+                row["id"]
+                for row in self.store.rows()
+                if row["status"] not in ("preparing", "running", "exporting")
+            ]
+            count = self.store.remove_from_queue(ids)
+            self.refresh()
+            self.report(f"已清空 {count} 项，运行中的任务仍保留；配置与结果未删除")
+        except (ValueError, OSError) as exc:
+            self.report(exc)
+
     def cancel_selected(self):
         try:
-            if identifier := self.selected_id():
+            for identifier in self.selected_ids():
                 self.store.transition(identifier, "pending", "cancelled")
-                self.refresh()
+            self.refresh()
         except ValueError as exc:
             self.report(exc)
 
     def retry_selected(self):
         try:
-            if identifier := self.selected_id():
+            for identifier in self.selected_ids():
                 self.store.retry(identifier)
-                self.refresh()
+            self.refresh()
         except ValueError as exc:
             self.report(exc)
 
     def refresh(self):
-        selected = self.selected_id() if hasattr(self, "rows") else None
+        selected = set(self.selected_ids()) if hasattr(self, "rows") else set()
         self.rows = self.store.rows()
         self.table.setRowCount(len(self.rows))
+        self.table.clearSelection()
         for index, row in enumerate(self.rows):
             for col, text in enumerate(
                 (
                     row["label"],
                     STATUS[row["status"]],
                     row["config_hash"][:12],
-                    row["error"] or row["output_dir"] or "",
+                    row["error"] or row["output_dir"] or row.get("planned_output_dir") or "",
                 )
             ):
                 item = QTableWidgetItem(text)
                 item.setToolTip(text)
                 self.table.setItem(index, col, item)
-            if row["id"] == selected:
-                self.table.selectRow(index)
+            if row["id"] in selected:
+                from PySide6.QtCore import QItemSelectionModel
+
+                self.table.selectionModel().select(
+                    self.table.model().index(index, 0),
+                    QItemSelectionModel.SelectionFlag.Select
+                    | QItemSelectionModel.SelectionFlag.Rows,
+                )
 
     def shutdown_for_close(self):
         if self.busy:

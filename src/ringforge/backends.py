@@ -31,6 +31,8 @@ class LumericalGeometryAdapter:
             minimum, maximum = all_points.min(axis=0), all_points.max(axis=0)
             session.addrect()
             session.set("name", "rf_slab")
+            for axis in ("x", "y", "z"):
+                session.set(axis, 0.0)
             for axis, i in (("x", 0), ("y", 1)):
                 session.set(f"{axis} min", float(minimum[i] - 1e-6))
                 session.set(f"{axis} max", float(maximum[i] + 1e-6))
@@ -40,6 +42,8 @@ class LumericalGeometryAdapter:
         for i, polygon in enumerate(polygons):
             session.addpoly()
             session.set("name", f"rf_polygon_{i:02d}")
+            for axis in ("x", "y", "z"):
+                session.set(axis, 0.0)
             session.set("vertices", np.asarray(polygon))
             session.set("z min", process.slab_thickness_nm * 1e-9)
             session.set("z max", process.silicon_thickness_nm * 1e-9)

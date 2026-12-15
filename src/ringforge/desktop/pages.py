@@ -57,7 +57,7 @@ class EditorPage(QWidget):
     def load(self, config):
         for (section, key), edit in self.editors.items():
             with QSignalBlocker(edit):
-                value = config[section][key]
+                value = config[section].get(key)
                 edit.setText("" if value is None else str(value))
 
 
@@ -108,10 +108,13 @@ class GeometryPage(EditorPage):
             ("axis_ratio", "轴比 ρ", ""),
             ("delta_width_nm", "增宽 ΔW", "nm"),
             ("shape_factor", "分布指数 p", ""),
+            ("coupling_length_um", "每个耦合区固定线宽平台长度", "µm"),
             ("bus_extension_um", "总线外延", "µm"),
             ("samples", "轮廓采样点数（4 的倍数）", ""),
         ):
-            self.add_field(geometry_layout, "geometry", key, title, config["geometry"][key], unit)
+            self.add_field(
+                geometry_layout, "geometry", key, title, config["geometry"].get(key), unit
+            )
         geometry_layout.addStretch()
         for key, title in (
             ("cd_bias_nm", "CD 总宽偏差"),
@@ -191,6 +194,8 @@ class GeometryPage(EditorPage):
             self.width_mode.clear()
             self.width_mode.addItem("均匀线宽", "uniform")
             self.width_mode.addItem("分段弧长 sin²ᵖ", "segment_sine")
+            if shape in ("circle", "ellipse"):
+                self.width_mode.addItem("固定耦合区 · 平滑变宽", "coupling_smooth")
             if mode == "legacy_theta":
                 self.width_mode.addItem("旧版角度公式（兼容）", "legacy_theta")
             self.width_mode.setCurrentIndex(self.width_mode.findData(mode))
@@ -198,6 +203,7 @@ class GeometryPage(EditorPage):
         self.editors[("geometry", "straight_length_um")].setEnabled(shape == "racetrack")
         self.editors[("geometry", "delta_width_nm")].setEnabled(mode != "uniform")
         self.editors[("geometry", "shape_factor")].setEnabled(mode != "uniform")
+        self.editors[("geometry", "coupling_length_um")].setEnabled(mode == "coupling_smooth")
 
     def active_canvas(self):
         return self.width_canvas if self.plot_tabs.currentIndex() == 1 else self.canvas
@@ -590,6 +596,8 @@ class DocsPage(QWidget):
             ("quickstart", "快速入门"),
             ("benchmarks", "C 波段基准库"),
             ("orthogonal", "L25 正交工况"),
+            ("width_lhs", "非均匀线宽 LHS"),
+            ("sweeps", "型号与误差扫描"),
             ("fdtd_queue", "FDTD 自动排队接入"),
             ("interfaces", "输入输出与 Windows 接入"),
             ("architecture", "架构与版本范围"),

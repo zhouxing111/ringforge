@@ -51,7 +51,7 @@ class OpticalConfig(Model):
 
 class GeometryConfig(Model):
     shape: Literal["circle", "ellipse", "racetrack", "width_modulated"] = "circle"
-    width_mode: Literal["uniform", "segment_sine", "legacy_theta"] = "uniform"
+    width_mode: Literal["uniform", "segment_sine", "coupling_smooth", "legacy_theta"] = "uniform"
     sampling_mode: Literal["auto", "arclength"] = "auto"
     radius_um: float = Field(default=8, ge=1, le=1000)
     axis_ratio: float = Field(default=1, ge=1, le=5)
@@ -61,6 +61,7 @@ class GeometryConfig(Model):
     gap_nm: float = Field(default=180, ge=10, le=5000)
     delta_width_nm: float = Field(default=0, ge=0, le=5000)
     shape_factor: float = Field(default=1, ge=1, le=8)
+    coupling_length_um: float | None = Field(default=None, gt=0, le=1000)
     bus_extension_um: float = Field(default=3, ge=0.5, le=100)
     samples: int = Field(default=512, ge=128, le=2048)
 
@@ -83,6 +84,16 @@ class GeometryConfig(Model):
             raise ValueError("圆形和跑道形要求 axis_ratio=1")
         if self.width_mode == "uniform" and self.delta_width_nm != 0:
             raise ValueError("等宽模式要求 delta_width_nm=0")
+        if self.width_mode == "coupling_smooth":
+            from scipy.special import ellipe
+
+            if self.shape not in ("circle", "ellipse"):
+                raise ValueError("固定耦合区变宽目前支持圆环和椭圆环")
+            perimeter_um = 4 * self.radius_um * self.axis_ratio * ellipe(1 - self.axis_ratio**-2)
+            if self.coupling_length_um is None or self.coupling_length_um >= perimeter_um / 2:
+                raise ValueError("每个耦合区平台长度必须大于零且小于半环周长")
+            if self.width_nm + self.delta_width_nm > 5000:
+                raise ValueError("最粗线宽不能超过 5000 nm")
         if self.width_mode == "legacy_theta" and self.shape not in (
             "width_modulated",
             "circle",
@@ -192,6 +203,9 @@ class ProjectConfig(Model):
         """Computed fields are output-only and must never re-enter configuration."""
         data = self.model_dump()
         data["process"].pop("slab_thickness_nm", None)
+        # Preserve existing project hashes when the new profile is unused.
+        if data["geometry"]["coupling_length_um"] is None:
+            data["geometry"].pop("coupling_length_um")
         return data
 
     def readiness(self) -> dict:

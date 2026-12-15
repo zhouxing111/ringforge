@@ -232,6 +232,7 @@ class MainWindow(QMainWindow):
         project = self.menuBar().addMenu("项目")
         action(project, "基准几何库 · C-band 3×2…", self.show_benchmarks, "Ctrl+B")
         action(project, "L25 正交工况…", self.queue_page.show_orthogonal, "Ctrl+L")
+        action(project, "非均匀线宽 LHS · 预览 / 入队…", self.queue_page.show_width_lhs)
         action(project, "设计快照…", self.show_snapshots)
         action(project, "刷新光谱目录", self.refresh_datasets)
         help_menu = self.menuBar().addMenu("帮助")
@@ -253,7 +254,7 @@ class MainWindow(QMainWindow):
 
     def orthogonal_jobs_added(self, count):
         self.navigation.setCurrentRow(4)
-        self.notify(f"已加入 {count} 个正交工况；连接 FDTD 后可开始排队运行。")
+        self.notify(f"已加入 {count} 项仿真任务；连接 FDTD 后可开始排队运行。")
 
     def notify(self, message: str, error: bool = False):
         self.banner.setObjectName("bannerError" if error else "banner")
@@ -304,11 +305,15 @@ class MainWindow(QMainWindow):
             if shape == "width_modulated"
             else ("segment_sine" if previous == "legacy_theta" else previous)
         )
+        if mode == "coupling_smooth" and shape == "racetrack":
+            mode = "segment_sine"
         self.session.change("geometry", "shape", shape)
         self.session.change(
             "geometry", "axis_ratio", 1.2 if shape in ("ellipse", "width_modulated") else 1
         )
         self.session.change("geometry", "width_mode", mode)
+        if mode == "coupling_smooth" and not geometry.get("coupling_length_um"):
+            self.session.change("geometry", "coupling_length_um", 1.0)
         delta = (
             (geometry["delta_width_nm"] or (200 if mode == "legacy_theta" else 300))
             if mode != "uniform"
@@ -328,6 +333,8 @@ class MainWindow(QMainWindow):
                 "geometry", "shape", "circle" if geometry["axis_ratio"] == 1 else "ellipse"
             )
         self.session.change("geometry", "width_mode", mode)
+        if mode == "coupling_smooth" and not geometry.get("coupling_length_um"):
+            self.session.change("geometry", "coupling_length_um", 1.0)
         self.session.change(
             "geometry",
             "delta_width_nm",

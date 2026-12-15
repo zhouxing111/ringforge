@@ -46,6 +46,59 @@ def native_window(qt_app, tmp_path):
     qt_app.processEvents()
 
 
+def test_width_lhs_preview_invalidation_and_queue_archive(qt_app, tmp_path):
+    from ringforge.config import default_config
+    from ringforge.desktop.width_lhs_dialog import WidthLhsDialog
+    from ringforge.jobs import JobStore
+
+    store = JobStore(tmp_path)
+    dialog = WidthLhsDialog(default_config(), store)
+    dialog.show()
+    dialog.fields["count"].setValue(3)
+    assert not dialog.enqueue_button.isEnabled()
+    assert "3 个名义型号" in dialog.status.text()
+    dialog.generate_preview()
+    wait_for(qt_app, lambda: dialog.enqueue_button.isEnabled())
+    assert dialog.table.rowCount() == 3
+    assert dialog.canvas.svg_bytes.startswith(b"<?xml")
+    assert dialog.width_canvas.svg_bytes.startswith(b"<?xml")
+    assert store.rows() == []
+    old = dialog.generated[0][0][0].input_dict()
+    dialog.table.selectRow(2)
+    wait_for(qt_app, lambda: dialog.enqueue_button.isEnabled())
+    assert 2 in dialog.plot_cache
+    dialog.fields["maximum_width_max_nm"].setValue(900)
+    assert dialog.generated is None
+    assert not dialog.enqueue_button.isEnabled()
+    assert dialog.table.rowCount() == 0
+    assert not dialog.canvas.svg_bytes
+    dialog.generate_preview()
+    wait_for(qt_app, lambda: dialog.enqueue_button.isEnabled())
+    assert dialog.generated[0][0][0].input_dict() != old
+    frozen = [c.input_dict() for c, _ in dialog.generated[0]]
+    dialog.enqueue()
+    wait_for(qt_app, lambda: dialog.result() == QDialog.DialogCode.Accepted)
+    assert len(dialog.created_job_ids) == 3
+    for index, identifier in enumerate(dialog.created_job_ids):
+        assert store.get(identifier)["status"] == "pending"
+        folder = store.result_folder(identifier)
+        assert json.loads((folder / "requested_config.json").read_text("utf-8")) == frozen[index]
+        assert (folder.parent / "width_profile.csv").exists()
+    qt_app.processEvents()
+
+
+def test_manual_fixed_coupling_mode_can_be_edited_and_restored(native_window, qt_app):
+    window = native_window
+    page = window.geometry_page
+    page.width_mode.setCurrentIndex(page.width_mode.findData("coupling_smooth"))
+    wait_for(qt_app, lambda: window.geometry_valid)
+    assert window.session.validated().geometry.coupling_length_um == 1
+    assert page.editors[("geometry", "coupling_length_um")].isEnabled()
+    window.change_shape("racetrack")
+    wait_for(qt_app, lambda: window.geometry_valid)
+    assert window.session.validated().geometry.width_mode == "segment_sine"
+
+
 def test_native_initial_window_and_zoom(native_window):
     window = native_window
     assert window.geometry_page.canvas.svg_bytes.startswith(b"<?xml")
@@ -235,7 +288,7 @@ def test_desktop_import_has_no_web_dependency():
 
 def test_native_local_documentation_available(native_window):
     browsers = native_window.docs_page.findChildren(QTextBrowser)
-    assert len(browsers) == 6
+    assert len(browsers) == 8
     assert any("Windows" in browser.toPlainText() for browser in browsers)
     assert all(not browser.openExternalLinks() for browser in browsers)
 
@@ -320,6 +373,8 @@ def test_native_queue_captures_start_scope_and_keeps_later_inputs_pending(
     queue.handle_event({"event": "batch_finished"})
     assert not queue.busy
     assert len(commands[0][1]["job_ids"]) == 6
+    log = (queue.store.state / "client.log").read_text("utf-8")
+    assert "TEST_PROTOCOL" in log and "batch_finished" in log
 
 
 def test_native_window_protects_active_solver_queue(native_window):
@@ -376,3 +431,48 @@ def test_editing_an_orthogonal_case_detaches_its_trace(native_window):
     native_window.session.config = config.input_dict()
     native_window.session.change("geometry", "gap_nm", 190)
     assert native_window.session.validated().experiment is None
+
+
+def test_multiselect_delete_and_clear_queue_preserve_data(native_window, qt_app):
+    from PySide6.QtCore import QItemSelectionModel, Qt
+
+    queue = native_window.queue_page
+    native_window.navigation.setCurrentRow(4)
+    queue.add_pilot()
+    selected = queue.store.rows()[:2]
+    selection = queue.table.selectionModel()
+    for index in (0, 1):
+        selection.select(
+            queue.table.model().index(index, 0),
+            QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows,
+        )
+    queue.table.setFocus()
+    qt_app.processEvents()
+    QTest.keyClick(queue.table, Qt.Key.Key_Delete)
+    qt_app.processEvents()
+    assert len(queue.store.rows()) == 4
+    assert all(queue.store.result_folder(row["id"]).exists() for row in selected)
+    active = queue.store.rows()[0]["id"]
+    queue.store.claim(active)
+    queue.clear_queue()
+    assert [row["id"] for row in queue.store.rows()] == [active]
+
+
+def test_model_sweep_live_count_preview_and_hierarchical_archive(native_window):
+    from ringforge.desktop.sweep_dialog import SweepDialog
+
+    dialog = SweepDialog(native_window.session.validated(), native_window.queue_page.store)
+    dialog.mode.setCurrentIndex(dialog.mode.findData("l25"))
+    dialog.refresh_count()
+    assert "25" in dialog.count_label.text()
+    dialog.generate_preview()
+    assert dialog.preview.rowCount() == 25
+    dialog.errors.item(0, 3).setText("1")
+    assert not dialog.enqueue_button.isEnabled()
+    dialog.errors.item(0, 3).setText("2.5")
+    dialog.generate_preview()
+    dialog.enqueue()
+    assert len(dialog.created_job_ids) == 25
+    folders = [dialog.store.result_folder(x) for x in dialog.created_job_ids]
+    assert len({p.parent for p in folders}) == 1
+    assert sum(p.name == "nominal" for p in folders) == 1

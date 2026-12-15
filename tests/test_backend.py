@@ -11,7 +11,7 @@ class RecordingSession:
         self.objects = []
 
     def addpoly(self):
-        self.objects.append({"kind": "polygon"})
+        self.objects.append({"kind": "polygon", "x": 2e-6, "y": -1e-6, "z": 1e-6})
 
     def addrect(self):
         self.objects.append({"kind": "rectangle"})
@@ -30,6 +30,7 @@ def test_injected_session_receives_si_vertices_and_slab(project):
     assert len(session.objects) == 5
     assert session.objects[0]["z max"] == pytest.approx(90e-9)
     for obj in session.objects[1:]:
+        assert obj["x"] == 0 and obj["y"] == 0
         assert obj["z min"] == pytest.approx(90e-9)
         assert obj["z max"] == pytest.approx(220e-9)
         assert np.max(np.abs(obj["vertices"])) < 20e-6

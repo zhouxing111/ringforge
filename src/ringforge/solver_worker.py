@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -22,6 +23,39 @@ from ringforge.jobs import JobStore, StationSettings
 from ringforge.models import ProjectConfig
 
 PREFIX = "RINGFORGE_EVENT "
+
+
+@contextlib.contextmanager
+def solver_run_directory(archive: Path, session=None):
+    """Run the GPU engine on an ASCII path and preserve logs on success or failure."""
+    archive = archive.resolve()
+    if str(archive).isascii():
+        (archive / "simulation").mkdir(exist_ok=True)
+        yield archive
+        return
+    temp_root = Path(tempfile.gettempdir()).resolve()
+    stage = Path(tempfile.mkdtemp(prefix="ringforge-solver-", dir=temp_root)).resolve()
+    if not str(stage).isascii():
+        raise ValueError("求解器临时目录包含非英文字符，请选择纯英文数据目录后重试")
+    (stage / "simulation").mkdir()
+    try:
+        yield stage
+    finally:
+        safe_to_cleanup = True
+        if session is not None:
+            try:
+                # A long-lived FDTD session must not retain a removed cwd.
+                session.cd(str(temp_root))
+            except Exception:
+                safe_to_cleanup = False
+        # If copying fails, retain the staging directory for recovery.
+        shutil.copytree(stage, archive, dirs_exist_ok=True)
+        if (
+            safe_to_cleanup
+            and stage.parent == temp_root
+            and stage.name.startswith("ringforge-solver-")
+        ):
+            shutil.rmtree(stage)
 
 
 @contextlib.contextmanager
@@ -122,8 +156,9 @@ class TemplateRunner:
             s.through_monitor,
             s.drop_monitor,
             s.box_name,
-            s.cladding_name,
         ]
+        if s.cladding_name:
+            names.append(s.cladding_name)
         if s.mesh_name:
             names.append(s.mesh_name)
         for name in names:
@@ -142,13 +177,10 @@ class TemplateRunner:
             derived["box_thickness_nm"] = reference.get("box_thickness_nm")
         if not derived["box_thickness_nm"] or derived["box_thickness_nm"] <= 0:
             raise ValueError("无法从模板 BOX 读取厚度；BOX 必须位于 z=−厚度 至 z=0")
-        try:
+        if s.cladding_name:
             derived["upper_cladding"] = str(api.getnamed(s.cladding_name, "material"))
-        except Exception:
-            try:
-                derived["upper_cladding"] = str(api.getnamed(s.solver_name, "background material"))
-            except Exception:
-                derived["upper_cladding"] = reference.get("upper_cladding")
+        else:
+            derived["upper_cladding"] = str(api.getnamed(s.solver_name, "background material"))
         if not derived["upper_cladding"]:
             raise ValueError("无法从模板读取上包层材料；请检查 cladding 对象或 FDTD 背景材料")
         materials = []
@@ -213,7 +245,7 @@ class TemplateRunner:
             or not z_min < 0 < p.silicon_thickness_nm * 1e-9 < z_max
         ):
             raise ValueError("模板的垂直仿真范围未覆盖硅层和下包层")
-        if str(api.getnamed(s.cladding_name, "material")) != p.upper_cladding:
+        if s.cladding_name and str(api.getnamed(s.cladding_name, "material")) != p.upper_cladding:
             raise ValueError("模板上包层材料与当前工艺不一致")
         if not np.isclose(
             float(api.getnamed(s.box_name, "z max")), 0, atol=1e-12
@@ -224,7 +256,7 @@ class TemplateRunner:
             atol=1e-12,
         ):
             raise ValueError("模板 BOX 必须位于 z=−BOX厚度 至 z=0；请核对当前工艺")
-        if (
+        if s.cladding_name and (
             float(api.getnamed(s.cladding_name, "z min")) > 0
             or float(api.getnamed(s.cladding_name, "z max")) < z_max
         ):
@@ -233,6 +265,10 @@ class TemplateRunner:
         api.delete()
         api.addstructuregroup()
         api.set("name", s.geometry_group)
+        # FDTD can inherit a nonzero insertion position from GUI state.
+        # Every generated coordinate is in the model's SI frame.
+        for axis in ("x", "y", "z"):
+            api.set(axis, 0.0)
         api.groupscope("::model::" + s.geometry_group)
         try:
             LumericalGeometryAdapter().build(api, g, p)
@@ -258,7 +294,8 @@ class TemplateRunner:
             if s.mesh_name:
                 api.setnamed(s.mesh_name, key, value)
             for name in (s.box_name, s.cladding_name):
-                api.setnamed(name, key, value + (-1e-6 if key.endswith("min") else 1e-6))
+                if name:
+                    api.setnamed(name, key, value + (-1e-6 if key.endswith("min") else 1e-6))
         group = "::model::" + s.geometry_group + "::"
         for index in range(len(g["ring_polygons"]) + len(g["bus_polygons"])):
             api.setnamed(
@@ -305,6 +342,37 @@ class TemplateRunner:
             api.setnamed(name, "x", float(x))
             api.setnamed(name, "y", float(y))
             api.setnamed(name, "z", center_z)
+        origin = [float(api.getnamed(s.geometry_group, axis)) for axis in ("x", "y", "z")]
+        if not np.isfinite(origin).all() or not np.allclose(origin, 0, atol=1e-15, rtol=0):
+            raise ValueError(f"生成几何组存在非零偏移（m）：{origin}，停止预检与运行")
+        object_audit = {}
+        for index in range(len(g["ring_polygons"]) + len(g["bus_polygons"])):
+            name = group + f"rf_polygon_{index:02d}"
+            actual = [float(api.getnamed(name, key)) for key in ("x", "y", "z min", "z max")]
+            expected = [0, 0, p.slab_thickness_nm * 1e-9, p.silicon_thickness_nm * 1e-9]
+            if not np.isfinite(actual).all() or not np.allclose(
+                actual, expected, atol=1e-15, rtol=1e-9
+            ):
+                raise ValueError(f"器件对象坐标与统一坐标不一致：{name} {actual}")
+            object_audit[name] = dict(zip(("x", "y", "z_min", "z_max"), actual))
+        if p.slab_thickness_nm > 0:
+            slab_z = [float(api.getnamed(group + "rf_slab", key)) for key in ("z min", "z max")]
+            if not np.allclose(slab_z, [0, p.slab_thickness_nm * 1e-9], atol=1e-15, rtol=1e-9):
+                raise ValueError("Slab 实际高度与工艺配置不一致")
+            object_audit[group + "rf_slab"] = dict(zip(("z_min", "z_max"), slab_z))
+        atomic_write(
+            folder / "geometry_audit.json",
+            json.dumps(
+                {
+                    "coordinate_unit": "m",
+                    "group_origin": origin,
+                    "objects": object_audit,
+                    "coordinate_readback_passed": True,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+        )
         atomic_write(
             folder / "geometry.json", json.dumps(bundle, ensure_ascii=False, allow_nan=False)
         )
@@ -315,6 +383,18 @@ class TemplateRunner:
 
     def extract(self, folder: Path):
         s = self.settings
+        if hasattr(self.session, "haveresult") and any(
+            not self.session.haveresult(name, "T") for name in (s.through_monitor, s.drop_monitor)
+        ):
+            errors = []
+            for log in folder.glob("*.log"):
+                errors.extend(
+                    line
+                    for line in log.read_text("utf-8", errors="replace").splitlines()
+                    if "ERROR" in line.upper()
+                )
+            detail = "\n".join(errors[-5:]) or "请检查 simulation_p0.log 中的求解器错误"
+            raise ValueError("求解器未生成 Through/Drop 数据：\n" + detail)
         raw = [self.session.getresult(name, "T") for name in (s.through_monitor, s.drop_monitor)]
         arrays = [
             (np.asarray(x["lambda"], dtype=float).ravel(), np.asarray(x["T"], dtype=float).ravel())
@@ -368,12 +448,19 @@ def run_batch(store: JobStore, runner: TemplateRunner, identifiers: list[str], e
             row = store.claim(identifier)
             if row is None:
                 continue
-            folder = store.workspace / "results" / identifier
+            folder = store.result_folder(identifier)
             phase = "preparing"
             owns_folder = False
             emit("job", id=identifier, status=phase)
             try:
-                folder.mkdir(parents=True, exist_ok=False)
+                if folder.exists():
+                    if (
+                        not (folder / "requested_config.json").is_file()
+                        or (folder / "simulation.fsp").exists()
+                    ):
+                        raise ValueError("Output directory is not an unused archived case")
+                else:
+                    folder.mkdir(parents=True, exist_ok=False)
                 owns_folder = True
                 config = ProjectConfig.model_validate_json(row["config_json"])
                 if row["software_version"] != __version__:
@@ -382,35 +469,42 @@ def run_batch(store: JobStore, runner: TemplateRunner, identifiers: list[str], e
                     )
                 if config_hash(config) != row["config_hash"]:
                     raise ValueError("任务配置指纹不一致")
-                runner.prepare(config, folder)
-                store.transition(identifier, phase, "running", output_dir=str(folder))
-                phase = "running"
-                emit("job", id=identifier, status=phase)
-                runner.session.run()
-                store.transition(identifier, phase, "exporting")
-                phase = "exporting"
-                emit("job", id=identifier, status=phase)
-                runner.extract(folder)
-                atomic_write(
-                    folder / "receipt.json",
-                    json.dumps(
-                        {
-                            "software_version": __version__,
-                            "solver_version": runner.version,
-                            "config_hash": row["config_hash"],
-                            "template_sha256": runner.template_hash,
-                            "solver_completed": True,
-                            "physical_validation": "unverified",
-                            "normalization": "monitor T; source-normalized, not de-embedded",
-                            "convergence_validated": False,
-                            "experiment": config.experiment.model_dump()
-                            if config.experiment
-                            else None,
-                        },
-                        ensure_ascii=False,
-                        indent=2,
-                    ),
-                )
+                requested_hash = config_hash(config)
+                config = runner.resolve_project(config)
+                atomic_write(folder / "requested_config.json", row["config_json"])
+                with solver_run_directory(folder, runner.session) as run_folder:
+                    runner.prepare(config, run_folder)
+                    shutil.copyfile(runner.template, run_folder / "template.fsp")
+                    store.transition(identifier, phase, "running", output_dir=str(folder))
+                    phase = "running"
+                    emit("job", id=identifier, status=phase)
+                    runner.session.cd(str(run_folder))
+                    runner.session.run()
+                    store.transition(identifier, phase, "exporting")
+                    phase = "exporting"
+                    emit("job", id=identifier, status=phase)
+                    runner.extract(run_folder)
+                    atomic_write(
+                        run_folder / "receipt.json",
+                        json.dumps(
+                            {
+                                "software_version": __version__,
+                                "solver_version": runner.version,
+                                "config_hash": config_hash(config),
+                                "requested_config_hash": requested_hash,
+                                "template_sha256": runner.template_hash,
+                                "solver_completed": True,
+                                "physical_validation": "unverified",
+                                "normalization": "monitor T; source-normalized, not de-embedded",
+                                "convergence_validated": False,
+                                "experiment": config.experiment.model_dump()
+                                if config.experiment
+                                else None,
+                            },
+                            ensure_ascii=False,
+                            indent=2,
+                        ),
+                    )
                 store.transition(identifier, phase, "succeeded")
                 emit("job", id=identifier, status="succeeded")
             except Exception as exc:

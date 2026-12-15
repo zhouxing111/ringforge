@@ -42,16 +42,31 @@ jobs:
         run: python packaging/make_icon.py
       - name: Build single-file exe
         run: python -m PyInstaller --noconfirm --clean --distpath dist/release --workpath build/release packaging/RingForge-onefile.spec
+      - name: Write executable checksum
+        shell: pwsh
+        run: |
+          $rfHash = (Get-FileHash dist/release/RingForge.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$rfHash  RingForge.exe" | Set-Content dist/release/SHA256SUMS.txt -Encoding ascii
       - name: Create GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $rfFiles = @("dist/release/RingForge.exe", "dist/release/SHA256SUMS.txt")
           $rfAssets = gh release view $env:RF_RELEASE_TAG --json assets --jq '.assets[].name' 2>$null
           if ($LASTEXITCODE -eq 0) {
-            if ($rfAssets -contains "RingForge.exe") { Write-Host "Executable already published"; exit 0 }
-            gh release upload $env:RF_RELEASE_TAG dist/release/RingForge.exe
+            foreach ($rfFile in $rfFiles) {
+              if ($rfAssets -notcontains (Split-Path $rfFile -Leaf)) {
+                gh release upload $env:RF_RELEASE_TAG $rfFile
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              }
+            }
           } else {
-            gh release create $env:RF_RELEASE_TAG dist/release/RingForge.exe --target $env:GITHUB_SHA --generate-notes --title $env:RF_RELEASE_TAG
+            $rfNotes = "docs/releases/$env:RF_RELEASE_TAG.md"
+            if (Test-Path $rfNotes) {
+              gh release create $env:RF_RELEASE_TAG @rfFiles --target $env:GITHUB_SHA --notes-file $rfNotes --title $env:RF_RELEASE_TAG
+            } else {
+              gh release create $env:RF_RELEASE_TAG @rfFiles --target $env:GITHUB_SHA --generate-notes --title $env:RF_RELEASE_TAG
+            }
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

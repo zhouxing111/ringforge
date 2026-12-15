@@ -263,7 +263,15 @@ class OrthogonalDialog(QDialog):
             return
         try:
             self.created_job_ids = self.store.enqueue_many(
-                [(case.config, case.label) for case in self.batch.cases]
+                [(case.config, case.label) for case in self.batch.cases],
+                batch_name="L25",
+                recipe={
+                    **self.batch.manifest(),
+                    "models": [
+                        {"model_id": name, "config": config.input_dict()}
+                        for name, config in self.batch.baselines.items()
+                    ],
+                },
             )
             self.accept()
         except (ValueError, OSError) as exc:

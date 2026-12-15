@@ -6,7 +6,7 @@
 
 RingForge brings parametric microring modeling, study generation, simulation queues, and result analysis into one desktop application. Start with a design, compare shapes and width profiles, then use an established Lumerical project to run a batch and compare its Through and Drop spectra.
 
-`v0.4.1` · Native desktop app · Python 3.11+ · [MIT License](LICENSE)
+`v0.6.0` · Native desktop app · Python 3.11+ · [MIT License](LICENSE)
 
 [Download for Windows](https://github.com/zhouxing111/ringforge/releases/latest) · [Installation](#installation) · [Workflow](#workflow) · [Documentation](#documentation)
 
@@ -16,6 +16,8 @@ RingForge brings parametric microring modeling, study generation, simulation que
 
 - **Process and optical settings.** Edit silicon thickness, etch depth, wavelength range, and simulation parameters. Slab thickness is calculated automatically; material and BOX information are read from the FDTD template when connected.
 - **Parametric geometry.** Build circular, elliptical, and racetrack rings with uniform or segment-based width profiles. Inspect layouts, cross-sections, and width curves, with checks for boundaries, gaps, and curvature.
+- **Varying-width LHS designs.** Keep upper and lower coupling-width plateaus fixed, sample bend maximum widths and transition exponents, and generate 1–128 nominal models. Preview each geometry and width curve before archiving and queueing the batch.
+- **Model and tolerance sweeps.** Define nominal parameter ranges and steps, then expand Cartesian or L25 tolerance cases within each model, with live task counts.
 - **Tolerance studies.** Generate L25 orthogonal cases for radius, coupling gap, ring width, and etch depth. Preview actual dimensions, export the cases, or add a batch to the queue.
 - **Automated FDTD queues.** Use an adapted `.fsp` template to generate geometry, position sources and monitors, run jobs in sequence, and save separate projects and spectra. Stop after the current job, inspect failures, and retry them.
 - **Spectrum comparison and export.** Import simulation or measurement CSV files, compare Through and Drop traces, detect resonances, estimate FSR and sampled Q, and export figures and analysis records.
@@ -75,6 +77,12 @@ All six have a centerline perimeter of approximately **50.2655 µm**. Uniform de
 
 ### 2. Generate the cases to compare
 
+For circular or elliptical varying-width designs, open **Project → 非均匀线宽 LHS**. Set the fixed coupling width, plateau length, maximum-width and transition-exponent ranges, sample count, and seed. Generate and inspect each geometry and width curve before queueing. A configurable continuous width-slope limit and geometry checks apply to the whole batch; invalid samples are not silently discarded. See the [LHS guide](src/ringforge/guide/width_lhs.md) (Chinese).
+
+![Fixed coupling-width plateaus and a 32-model LHS preview](docs/images/ringforge-width-lhs.png)
+
+For regular parameter grids and model-specific error cases, use the model and tolerance sweep dialog. See the [sweep and archive guide](src/ringforge/guide/sweeps.md) (Chinese).
+
 For a comparison of nominal designs, queue the current design or the six references directly. To study offsets in the four parameters, open the L25 dialog from the simulation queue or the Project menu (Ctrl+L):
 
 1. Set nominal radius, coupling gap, ring width, and etch depth.
@@ -93,7 +101,9 @@ For the first setup, make a dedicated copy of an `.fsp` project that already run
 
 In the simulation queue, select the Ansys API directory, reference project, and object names. Confirm the template settings and connect FDTD. RingForge opens and manages its own visible FDTD session, reads material and BOX information, and generates a preflight project. Once connected, start the queue.
 
-For each job, RingForge generates geometry, updates sources and monitors, sets the scan, runs the simulation, and saves a separate project and spectrum. The original template stays intact. Outputs go to `results/JOB_ID/` in the workspace. After the template has been adapted, individual jobs do not require manually opening a project or clicking Run.
+For each job, RingForge generates geometry, updates sources and monitors, sets the scan, runs the simulation, and saves a separate project and spectrum. The original template stays intact. Outputs are organized as `data/BATCH/MODEL/CASE/`, with a configurable data root; existing `results/JOB_ID/` archives remain readable. After the template has been adapted, individual jobs do not require manually opening a project or clicking Run.
+
+Use Shift or Ctrl to select queue rows, Delete to remove them, or clear the queue. Archived configurations and results are retained, and active jobs are protected.
 
 ![Six reference designs waiting in the RingForge simulation queue](docs/images/ringforge-queue.png)
 

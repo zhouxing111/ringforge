@@ -6,7 +6,13 @@ import numpy as np
 from shapely.geometry import LinearRing, Polygon
 
 from ringforge.models import GeometryConfig, ProjectConfig
-from ringforge.paths import ellipse_perimeter_m, racetrack_frame, sample_path, sample_width
+from ringforge.paths import (
+    ellipse_perimeter_m,
+    racetrack_frame,
+    sample_path,
+    sample_width,
+    smooth_bend_increment,
+)
 
 
 class GeometryError(ValueError):
@@ -32,7 +38,11 @@ def generate_width_profile(config: GeometryConfig, theta: np.ndarray) -> np.ndar
         a = config.radius_um * 1e-6 * config.axis_ratio
         m = 1 - config.axis_ratio**-2
         local = np.mod(2 * a * ellipeinc(theta - np.pi / 2, m) / ellipse_perimeter_m(config), 1)
-        increment = np.abs(np.sin(np.pi * local)) ** (2 * config.shape_factor)
+        increment = (
+            smooth_bend_increment(config, local)
+            if config.width_mode == "coupling_smooth"
+            else np.abs(np.sin(np.pi * local)) ** (2 * config.shape_factor)
+        )
     return (config.width_nm + config.delta_width_nm * increment) * 1e-9
 
 
@@ -88,6 +98,10 @@ def generate_geometry(config: GeometryConfig) -> dict:
     if np.any(curvature * width / 2 >= 0.95):
         raise GeometryError("局部半宽接近曲率半径；法向偏置不再可靠")
     buses = generate_bus(config, outer)
+    if config.width_mode == "coupling_smooth":
+        reference_y = config.radius_um * 1e-6 + config.width_nm * 1e-9 / 2
+        if np.max(np.abs(outer[:, 1])) > reference_y + 1e-12:
+            raise GeometryError("弯曲区增宽超出耦合区外缘；请减小增宽或调整过渡形状以保持耦合位置")
     gaps = [ring.distance(Polygon(bus * 1e6)) * 1e-6 for bus in buses]
     if min(gaps) < config.gap_nm * 1e-9 - 1e-12:
         raise GeometryError("实际总线间隙小于设定值")

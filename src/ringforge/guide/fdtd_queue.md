@@ -16,7 +16,7 @@
 | Through | through | 独立频域功率监视器，支持 getresult(name, "T") |
 | Drop | drop | 独立频域功率监视器，支持 T 数据集；默认修正方向为 −1 |
 | BOX | BOX | 平面矩形，z 从 −BOX厚度到 0，材料由你的模板确定 |
-| 上包层 | cladding | 平面矩形，z 从不高于 0 至不低于 FDTD 顶部，材料名称与客户端工艺一致 |
+| 上包层 | cladding（可选） | 若模板直接使用 FDTD 背景材料，上包层对象字段留空；否则读取现有平面包层对象，不另选材料 |
 | 局部网格 | 可选 | 如有覆盖器件的局部网格，填写其路径，软件会同步调整 XY 范围 |
 
 源、监视器、FDTD、网格、BOX 和上包层必须位于可替换几何组外。FDTD port / S 参数对象不是本版的 T 监视器接口；可在模板中另外放置两个频域功率监视器。复杂基底、多层覆盖、多个局部网格及其他参数化脚本，需要先确认不会生成旧器件或覆盖软件设置。
@@ -59,7 +59,7 @@
 
 ## 5. 结果和验收
 
-每项结果写入 results/任务ID/：config.json、geometry.json、station.json、simulation.fsp、raw_power.npz、spectrum.csv、receipt.json；失败时保留 error.txt。配置指纹、模板 SHA256、软件版本和实际求解器版本一并保存。原始模板和手动打开的原工程不会被写入。
+新任务在入队时创建 data/批次/型号/工况/ 目录并保存配置，运行后补齐 config.json、geometry.json、station.json、template.fsp、simulation.fsp、raw_power.npz、spectrum.csv、receipt.json；失败时保留 error.txt。旧任务仍兼容 results/任务ID/。详细结构及参数范围、误差步长设置见「型号与误差扫描」指南 sweeps.md。配置指纹、模板 SHA256、软件版本和实际求解器版本一并保存。
 
 状态「完成」表示 API 返回并成功导出有效功率数据。收敛、归一化去嵌入、模式纯度与物理准确性仍标为未验证；不自动宣称 Loaded Q 已验证。Through / Drop 波长网格不一致、NaN、重复波长或方向修正后的负功率会使任务失败，不以 abs 或隐式插值掩盖问题。
 

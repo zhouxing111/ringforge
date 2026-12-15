@@ -1,6 +1,6 @@
 """Solver-independent microring infrastructure."""
 
-__version__ = "0.4.1"
+__version__ = "0.6.0"
 
 from ringforge.geometry import generate_geometry
 from ringforge.models import GeometryConfig, ProjectConfig

@@ -196,6 +196,16 @@ def render_width_profile(geometry: dict, fmt: str = "svg") -> bytes:
         s = np.asarray(geometry["arclength_m"]) * 1e6
         width = np.asarray(geometry["width_profile_m"]) * 1e9
         perimeter = geometry["metrics"]["analytic_perimeter_um"]
+        if geometry["parameters"]["width_mode"] == "coupling_smooth":
+            half_length = geometry["parameters"]["coupling_length_um"] / 2
+            for left, right in (
+                (0, half_length),
+                (perimeter / 2 - half_length, perimeter / 2 + half_length),
+                (perimeter - half_length, perimeter),
+            ):
+                ax.axvspan(left, right, color="#d3e3fd", alpha=0.6)
+            ax.plot([], [], color="#d3e3fd", lw=7, label="Fixed-width coupling regions")
+            ax.legend(frameon=False, fontsize=8)
         ax.plot(np.r_[s, perimeter], np.r_[width, width[0]], color="#008577", lw=1.8)
         ax.set(xlabel="Centreline arclength s (µm)", ylabel="Ring width (nm)", xlim=(0, perimeter))
         ax.grid(color="#e9eef1", lw=0.7)

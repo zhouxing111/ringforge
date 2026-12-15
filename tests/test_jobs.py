@@ -11,7 +11,13 @@ import pytest
 from ringforge.config import config_hash, default_config
 from ringforge.jobs import JobStore, StationSettings
 from ringforge.models import ProjectConfig
-from ringforge.solver_worker import TemplateRunner, run_batch, serve, workstation_lease
+from ringforge.solver_worker import (
+    TemplateRunner,
+    run_batch,
+    serve,
+    solver_run_directory,
+    workstation_lease,
+)
 
 
 class RecordingFDTD:
@@ -19,16 +25,26 @@ class RecordingFDTD:
         self.calls, self.named, self.current = [], {}, {}
         self.runs, self.closed, self.fail_run = 0, False, False
         self.negative_drop = True
+        self.objects = {}
+        self.scope = "::model"
 
     def load(self, filename):
         self.calls.append(("load", filename))
         self.named = {}
+        self.objects = {}
+        self.scope = "::model"
 
     def switchtolayout(self):
         self.calls.append(("layout",))
 
     def groupscope(self, scope):
         self.calls.append(("scope", scope))
+        self.scope = scope
+
+    def cd(self, path):
+        self.calls.append(("cd", path))
+        assert str(path).isascii()
+        self.directory = Path(path)
 
     def getnamednumber(self, name):
         return 1
@@ -37,10 +53,15 @@ class RecordingFDTD:
         return "RECORDING_TEST_API"
 
     def getnamed(self, name, prop):
+        if (name, prop) in self.named:
+            return self.named[name, prop]
+        full = name if name.startswith("::model::") else self.scope + "::" + name
+        if full in self.objects and prop in self.objects[full]:
+            return self.objects[full][prop]
         if prop.endswith(" bc"):
             return "PML"
         if name == "FDTD":
-            return {"z min": -1e-6, "z max": 1.5e-6}[prop]
+            return {"z min": -1e-6, "z max": 1.5e-6, "background material": "TEST_SIO2"}[prop]
         if name == "BOX":
             return {"z min": -2e-6, "z max": 0}[prop]
         if name == "cladding":
@@ -56,16 +77,18 @@ class RecordingFDTD:
         self.calls.append(("delete",))
 
     def addstructuregroup(self):
-        self.current = {}
+        self.current = {"x": -3.77557e-6, "y": 1.49235e-6, "z": -1.30623e-7}
 
     def addpoly(self):
-        self.current = {}
+        self.current = {"x": 2e-6, "y": -1e-6, "z": 1e-6}
 
     def addrect(self):
-        self.current = {}
+        self.current = {"x": 2e-6, "y": -1e-6, "z": 1e-6}
 
     def set(self, prop, value):
         self.current[prop] = value
+        if prop == "name":
+            self.objects[self.scope + "::" + value] = self.current
 
     def setnamed(self, name, prop, value):
         self.named[name, prop] = value
@@ -80,6 +103,7 @@ class RecordingFDTD:
         Path(path).write_bytes(b"recording-test-only")
 
     def run(self):
+        assert (self.directory / "simulation").is_dir()
         self.runs += 1
         if self.fail_run:
             raise RuntimeError("test solver failure")
@@ -302,6 +326,86 @@ def test_missing_bindings_fail_before_connected(station):
     with pytest.raises(ValueError, match="drop"):
         TemplateRunner(settings, store, lambda **kwargs: api)
     assert api.closed and api.runs == 0
+
+
+def test_background_material_needs_no_artificial_cladding_object(station):
+    store, settings, _ = station
+    settings.cladding_name = ""
+    api = RecordingFDTD()
+    runner = TemplateRunner(settings, store, lambda **kwargs: api)
+    assert runner.template_process["upper_cladding"] == "TEST_SIO2"
+    assert not any(name == "" for name, _ in api.named)
+    assert not any(name == "cladding" for name, _ in api.named)
+    runner.close()
+
+
+def test_unicode_archive_uses_ascii_staging_and_keeps_failed_solver_log(tmp_path):
+    archive = tmp_path / "器件数据"
+    archive.mkdir()
+    with pytest.raises(RuntimeError, match="solver failed"):
+        with solver_run_directory(archive) as work:
+            assert str(work).isascii()
+            assert (work / "simulation").is_dir()
+            (work / "simulation_p0.log").write_text("ERROR: solver failed", encoding="utf-8")
+            raise RuntimeError("solver failed")
+    assert (archive / "simulation_p0.log").read_text("utf-8") == "ERROR: solver failed"
+    assert not work.exists()
+
+
+def test_staging_restores_cad_directory_before_cleanup(tmp_path):
+    archive = tmp_path / "下一组"
+    archive.mkdir()
+    api = RecordingFDTD()
+    with solver_run_directory(archive, api) as work:
+        api.cd(str(work))
+    assert api.directory.is_dir()
+    assert api.directory != work and not work.exists()
+
+
+def test_generated_geometry_ignores_inherited_gui_insertion_position(station):
+    store, settings, config = station
+    api = RecordingFDTD()
+    runner = TemplateRunner(settings, store, lambda **kwargs: api)
+    folder = store.workspace / "origin-check"
+    folder.mkdir()
+    runner.prepare(config, folder)
+    assert [api.getnamed("ringforge_geometry", axis) for axis in ("x", "y", "z")] == [0, 0, 0]
+    for index in range(4):
+        name = f"::model::ringforge_geometry::rf_polygon_{index:02d}"
+        assert api.getnamed(name, "x") == api.getnamed(name, "y") == 0
+        assert api.getnamed(name, "z min") == pytest.approx(90e-9)
+    audit = json.loads((folder / "geometry_audit.json").read_text("utf-8"))
+    assert audit["group_origin"] == [0, 0, 0] and audit["coordinate_readback_passed"]
+    runner.close()
+
+
+def test_nonzero_group_readback_blocks_preflight(station):
+    store, settings, _ = station
+    api = RecordingFDTD()
+    original_set = api.set
+
+    def ignore_group_z(prop, value):
+        if prop == "z" and api.current.get("name") == "ringforge_geometry":
+            return
+        original_set(prop, value)
+
+    api.set = ignore_group_z
+    with pytest.raises(ValueError, match="非零偏移"):
+        TemplateRunner(settings, store, lambda **kwargs: api)
+    assert api.closed and api.runs == 0
+
+
+def test_missing_monitor_data_reports_solver_error_and_retains_log(station):
+    store, settings, config = station
+    api = RecordingFDTD()
+    runner = TemplateRunner(settings, store, lambda **kwargs: api)
+    api.haveresult = lambda name, result: False
+    folder = store.workspace / "no_data"
+    folder.mkdir()
+    (folder / "simulation_p0.log").write_text("ERROR: current_path missing", encoding="utf-8")
+    with pytest.raises(ValueError, match="current_path missing"):
+        runner.extract(folder)
+    runner.close()
 
 
 def test_orthogonal_metadata_survives_template_resolution_and_result_export(station):

@@ -28,7 +28,7 @@ class DesktopSession:
         return ProjectConfig.model_validate(self.config)
 
     def change(self, section: str, key: str, value):
-        if self.config[section][key] != value:
+        if self.config[section].get(key) != value:
             self.config["experiment"] = None
             self.config[section][key] = value
             self.dirty = True

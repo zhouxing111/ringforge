@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import os
+import sqlite3
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -182,6 +183,39 @@ class DatasetCatalog:
                     datasets[key] = read_csv(spec, key, f".ringforge/imports/{key}.csv")
                 except (ValueError, OSError, TypeError) as exc:
                     errors.append({"source": metadata.name, "error": str(exc)})
+        registry = self.root / ".ringforge" / "jobs.sqlite3"
+        if registry.exists():
+            try:
+                with sqlite3.connect(registry.as_uri() + "?mode=ro", uri=True) as db:
+                    outputs = db.execute(
+                        "SELECT id, label, output_dir FROM jobs "
+                        "WHERE status='succeeded' AND output_dir IS NOT NULL"
+                    ).fetchall()
+                for identifier, label, output_dir in outputs:
+                    path = Path(output_dir) / "spectrum.csv"
+                    if path.resolve().is_relative_to(self.root):
+                        continue  # Already discovered by the local workspace scan.
+                    try:
+                        if (
+                            path.is_symlink()
+                            or not path.is_file()
+                            or path.stat().st_size > MAX_CSV_BYTES
+                        ):
+                            continue
+                        key = "job-" + identifier
+                        spec = ImportSpec(
+                            filename=path.name,
+                            text=path.read_text("utf-8"),
+                            through_column="through_T",
+                            drop_column="drop_forward_T",
+                        )
+                        spectrum = read_csv(spec, key, str(path))
+                        spectrum.label = label
+                        datasets[key] = spectrum
+                    except (OSError, ValueError) as exc:
+                        errors.append({"source": str(path), "error": str(exc)})
+            except sqlite3.Error as exc:
+                errors.append({"source": str(registry), "error": str(exc)})
         self.datasets, self.errors = datasets, errors
 
     def get(self, dataset_id: str) -> Spectrum:
